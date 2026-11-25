@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-初步开发已完成并经过本机测试：95 个自动化测试通过，本机 8 项验收通过（2026-11-25）。局域网跨机联机**尚未验证**。详细状态见 [NOW](docs/context/NOW.md)。
+初步开发与拓展开发均已完成：113 个自动化测试通过，本机验收覆盖聊天、昵称、房间、文件传输（2026-11-25）。局域网跨机联机**尚未验证**。详细状态见 [NOW](docs/context/NOW.md)。
 
 ## 快速开始
 
@@ -27,9 +27,13 @@ python3 client.py --port 9000 --user bob --register
 
 ```text
 /rooms   /create <房间>   /join <房间>   /leave
-/who     /history [条数]  /msg <用户> <内容>
+/who     /users           /nick <新昵称>
+/history [条数]           /msg <用户> <内容>
+/send <路径>              /files [房间]   /get <文件id> [目录]
 /quit
 ```
+
+文件传输：单文件上限 1 MiB，按 4 KiB 分块，服务端校验 sha256；文件落盘 `data/uploads/`，元数据入库。只有当前房间成员可以上传和下载。
 
 一键演示（启动服务端并提示两个客户端命令）：
 

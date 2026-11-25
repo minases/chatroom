@@ -22,6 +22,17 @@ __all__ = [
     "IDLE_TIMEOUT_SECONDS",
     "PING_INTERVAL_SECONDS",
     "QUIT_ACK_TIMEOUT_SECONDS",
+    "CHAT_BUCKET_CAPACITY",
+    "CHAT_BUCKET_RATE",
+    "CMD_BUCKET_CAPACITY",
+    "CMD_BUCKET_RATE",
+    "FILE_BUCKET_CAPACITY",
+    "FILE_BUCKET_RATE",
+    "MAX_FILE_BYTES",
+    "FILE_CHUNK_BYTES",
+    "MAX_FILES_PER_ROOM",
+    "FILE_NAME_MAX_LEN",
+    "UPLOAD_TIMEOUT_SECONDS",
     "ERROR_CODES",
     "ProtocolError",
     "BadFrame",
@@ -53,6 +64,23 @@ PING_INTERVAL_SECONDS = 60
 # 客户端退出时等待 quit_ack 的本地时限（秒）。
 QUIT_ACK_TIMEOUT_SECONDS = 2.0
 
+# 限流：房间消息与普通命令使用独立令牌桶，避免连续聊天被误伤。
+# 房间消息允许约 100 条突发、持续 50 条/秒；普通命令 20 条突发、10 条/秒。
+CHAT_BUCKET_CAPACITY = 100
+CHAT_BUCKET_RATE = 50.0
+CMD_BUCKET_CAPACITY = 20
+CMD_BUCKET_RATE = 10.0
+# 文件分块：1 MiB 最多 256 块，单独给足配额，避免上传被聊天限流误伤。
+FILE_BUCKET_CAPACITY = 600
+FILE_BUCKET_RATE = 300.0
+
+# 文件传输：单文件上限、分块大小、每房间保留数量、文件名长度与上传超时。
+MAX_FILE_BYTES = 1024 * 1024
+FILE_CHUNK_BYTES = 4096
+MAX_FILES_PER_ROOM = 100
+FILE_NAME_MAX_LEN = 100
+UPLOAD_TIMEOUT_SECONDS = 300
+
 # 对外错误码 -> 面向用户的默认说明。
 ERROR_CODES: Dict[str, str] = {
     "BAD_FRAME": "帧格式非法",
@@ -67,6 +95,11 @@ ERROR_CODES: Dict[str, str] = {
     "NOT_IN_ROOM": "你不在该房间",
     "TARGET_OFFLINE": "目标用户不在线",
     "TARGET_NOT_FOUND": "目标用户不存在",
+    "NICKNAME_TAKEN": "昵称已被占用",
+    "NOT_ROOM_MEMBER": "仅房间成员可执行该操作",
+    "FILE_TOO_LARGE": "文件超过大小上限",
+    "FILE_NOT_FOUND": "文件不存在",
+    "FILE_STATE": "文件传输状态错误",
     "RATE_LIMITED": "发送过于频繁，请稍后再试",
     "INTERNAL_ERROR": "服务端内部错误",
 }

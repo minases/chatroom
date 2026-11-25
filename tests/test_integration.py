@@ -28,17 +28,22 @@ from protocol import MAX_FRAME_BYTES, FrameDecoder, encode_frame  # noqa: E402
 class ServerProcess:
     """以子进程方式运行 server.py，并从启动横幅解析实际端口。"""
 
-    def __init__(self, db_path: str, port: int = 0) -> None:
+    def __init__(
+        self, db_path: str, port: int = 0, extra_args: Optional[List[str]] = None
+    ) -> None:
+        command = [
+            sys.executable,
+            "-B",
+            str(ROOT / "server.py"),
+            "--port",
+            str(port),
+            "--db",
+            db_path,
+        ]
+        if extra_args:
+            command.extend(extra_args)
         self.proc = subprocess.Popen(
-            [
-                sys.executable,
-                "-B",
-                str(ROOT / "server.py"),
-                "--port",
-                str(port),
-                "--db",
-                db_path,
-            ],
+            command,
             cwd=str(ROOT),
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -126,7 +131,10 @@ class ServerTestBase(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.db_path = str(Path(self._tmp.name) / "chat.db")
-        self.server = ServerProcess(self.db_path)
+        self.server = ServerProcess(
+            self.db_path,
+            extra_args=["--upload-dir", str(Path(self._tmp.name) / "uploads")],
+        )
         self.wires: List[Wire] = []
         self.suffix = uuid.uuid4().hex[:6]
 

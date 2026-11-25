@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS schema_meta (
 CREATE TABLE IF NOT EXISTS users (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     username      TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+    nickname      TEXT    NOT NULL DEFAULT '',
     password_hash BLOB    NOT NULL,
     salt          BLOB    NOT NULL,
     iterations    INTEGER NOT NULL,
@@ -44,6 +45,19 @@ CREATE TABLE IF NOT EXISTS messages (
 
 CREATE INDEX IF NOT EXISTS idx_messages_room_id ON messages(room_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_room_members_user ON room_members(user_id);
+
+CREATE TABLE IF NOT EXISTS files (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    room_id       INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    sender_id     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    original_name TEXT    NOT NULL,
+    stored_name   TEXT    NOT NULL UNIQUE,
+    size          INTEGER NOT NULL,
+    sha256        TEXT    NOT NULL,
+    created_at    TEXT    NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_files_room_id ON files(room_id, id DESC);
 
 INSERT OR IGNORE INTO schema_meta(key, value) VALUES ('version', '1');
 

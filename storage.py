@@ -73,6 +73,12 @@ class RoomNotFound(StorageError):
         self.name = name
 
 
+class NicknameTaken(StorageError):
+    def __init__(self, nickname: str) -> None:
+        super().__init__(f"昵称已被占用: {nickname}", "NICKNAME_TAKEN")
+        self.nickname = nickname
+
+
 def utc_now() -> str:
     """返回可排序的 UTC ISO-8601 时间戳。"""
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -93,18 +99,47 @@ def hash_password(
 
 
 def _validate_username(username: Any) -> str:
-    if not isinstance(username, str):
-        raise StorageError("用户名必须是字符串", "INVALID_ARGUMENT")
-    value = username.strip()
-    if not 1 <= len(value) <= USERNAME_MAX_LEN:
+    return _validate_name(username, "用户名", USERNAME_MAX_LEN)
+
+
+def _validate_nickname(nickname: Any) -> str:
+    return _validate_name(nickname, "昵称", USERNAME_MAX_LEN)
+
+
+def _user_row(row: sqlite3.Row) -> Dict[str, Any]:
+    return {
+        "id": int(row["id"]),
+        "username": str(row["username"]),
+        "nickname": str(row["nickname"]),
+    }
+
+
+def _file_row(row: sqlite3.Row) -> Dict[str, Any]:
+    return {
+        "id": int(row["id"]),
+        "room_id": int(row["room_id"]),
+        "name": str(row["name"]),
+        "stored_name": str(row["stored_name"]),
+        "size": int(row["size"]),
+        "sha256": str(row["sha256"]),
+        "created_at": str(row["created_at"]),
+        "sender": str(row["sender"]),
+    }
+
+
+def _validate_name(value: Any, field: str, max_len: int) -> str:
+    if not isinstance(value, str):
+        raise StorageError(f"{field}必须是字符串", "INVALID_ARGUMENT")
+    clean = value.strip()
+    if not 1 <= len(clean) <= max_len:
         raise StorageError(
-            f"用户名长度需在 1-{USERNAME_MAX_LEN} 个字符之间", "INVALID_ARGUMENT"
+            f"{field}长度需在 1-{max_len} 个字符之间", "INVALID_ARGUMENT"
         )
-    if any(ch.isspace() for ch in value):
-        raise StorageError("用户名不能包含空白字符", "INVALID_ARGUMENT")
-    if any(ch in value for ch in "/\\\x00"):
-        raise StorageError("用户名不能包含斜杠或空字符", "INVALID_ARGUMENT")
-    return value
+    if any(ch.isspace() for ch in clean):
+        raise StorageError(f"{field}不能包含空白字符", "INVALID_ARGUMENT")
+    if any(ch in clean for ch in "/\\\x00"):
+        raise StorageError(f"{field}不能包含斜杠或空字符", "INVALID_ARGUMENT")
+    return clean
 
 
 def _validate_room_name(name: Any) -> str:
@@ -149,12 +184,37 @@ class Storage:
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._conn.execute("PRAGMA busy_timeout=5000")
         self._apply_schema(Path(schema_path) if schema_path else DEFAULT_SCHEMA)
+        self._migrate()
 
     # ------------------------------------------------------------------ 初始化
     def _apply_schema(self, schema_path: Path) -> None:
         ddl = schema_path.read_text(encoding="utf-8")
         with self._lock, self._conn:
             self._conn.executescript(ddl)
+
+    def _migrate(self) -> None:
+        """幂等迁移：补齐 nickname 列、回填旧数据并建立唯一索引。"""
+        with self._lock, self._conn:
+            columns = {
+                row["name"]
+                for row in self._conn.execute("PRAGMA table_info(users)").fetchall()
+            }
+            if "nickname" not in columns:
+                self._conn.execute(
+                    "ALTER TABLE users ADD COLUMN nickname TEXT NOT NULL DEFAULT ''"
+                )
+            self._conn.execute(
+                "UPDATE users SET nickname = username"
+                " WHERE nickname = '' OR nickname IS NULL"
+            )
+            self._conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ux_users_nickname"
+                " ON users(nickname COLLATE NOCASE)"
+            )
+            self._conn.execute(
+                "INSERT INTO schema_meta(key, value) VALUES ('version', '2')"
+                " ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+            )
 
     def close(self) -> None:
         with self._lock:
@@ -168,9 +228,9 @@ class Storage:
         with self._lock, self._conn:
             try:
                 cur = self._conn.execute(
-                    "INSERT INTO users(username, password_hash, salt, iterations, created_at)"
-                    " VALUES (?, ?, ?, ?, ?)",
-                    (name, digest, salt, iterations, utc_now()),
+                    "INSERT INTO users(username, nickname, password_hash, salt, iterations, created_at)"
+                    " VALUES (?, ?, ?, ?, ?, ?)",
+                    (name, name, digest, salt, iterations, utc_now()),
                 )
             except sqlite3.IntegrityError as exc:
                 raise UserExists(name) from exc
@@ -190,7 +250,7 @@ class Storage:
             raise InvalidCredentials()
         with self._lock:
             row = self._conn.execute(
-                "SELECT id, username, password_hash, salt, iterations"
+                "SELECT id, username, nickname, password_hash, salt, iterations"
                 " FROM users WHERE username = ?",
                 (name,),
             ).fetchone()
@@ -206,17 +266,44 @@ class Storage:
                     "UPDATE users SET last_login_at = ? WHERE id = ?",
                     (utc_now(), row["id"]),
                 )
-            return {"id": int(row["id"]), "username": str(row["username"])}
+            return {
+                "id": int(row["id"]),
+                "username": str(row["username"]),
+                "nickname": str(row["nickname"]),
+            }
 
     def get_user_by_name(self, username: str) -> Optional[Dict[str, Any]]:
         name = _validate_username(username)
         with self._lock:
             row = self._conn.execute(
-                "SELECT id, username FROM users WHERE username = ?", (name,)
+                "SELECT id, username, nickname FROM users WHERE username = ?", (name,)
             ).fetchone()
         if row is None:
             return None
-        return {"id": int(row["id"]), "username": str(row["username"])}
+        return _user_row(row)
+
+    def get_user_by_nickname(self, nickname: str) -> Optional[Dict[str, Any]]:
+        clean = _validate_nickname(nickname)
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT id, username, nickname FROM users WHERE nickname = ?",
+                (clean,),
+            ).fetchone()
+        if row is None:
+            return None
+        return _user_row(row)
+
+    def update_nickname(self, user_id: int, nickname: str) -> str:
+        """修改昵称；重复时抛 NicknameTaken。"""
+        clean = _validate_nickname(nickname)
+        with self._lock, self._conn:
+            try:
+                self._conn.execute(
+                    "UPDATE users SET nickname = ? WHERE id = ?", (clean, user_id)
+                )
+            except sqlite3.IntegrityError as exc:
+                raise NicknameTaken(clean) from exc
+        return clean
 
     def user_count(self) -> int:
         with self._lock:
@@ -333,7 +420,8 @@ class Storage:
         with self._lock:
             rows = self._conn.execute(
                 "SELECT m.id AS id, m.kind AS kind, m.content AS content,"
-                " m.created_at AS created_at, COALESCE(u.username, 'system') AS sender"
+                " m.created_at AS created_at,"
+                " COALESCE(NULLIF(u.nickname, ''), u.username, 'system') AS sender"
                 " FROM messages m LEFT JOIN users u ON u.id = m.sender_id"
                 " WHERE m.room_id = ? ORDER BY m.id DESC LIMIT ?",
                 (room_id, safe_limit),
@@ -353,3 +441,55 @@ class Storage:
     def message_count(self) -> int:
         with self._lock:
             return int(self._conn.execute("SELECT COUNT(*) FROM messages").fetchone()[0])
+
+    # ------------------------------------------------------------------ 文件
+    def add_file(
+        self,
+        room_id: int,
+        sender_id: int,
+        original_name: str,
+        stored_name: str,
+        size: int,
+        sha256: str,
+    ) -> int:
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                "INSERT INTO files(room_id, sender_id, original_name, stored_name,"
+                " size, sha256, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (room_id, sender_id, original_name, stored_name, size, sha256, utc_now()),
+            )
+            return int(cur.lastrowid)
+
+    def get_file(self, file_id: int) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT f.id AS id, f.room_id AS room_id, f.original_name AS name,"
+                " f.stored_name AS stored_name, f.size AS size, f.sha256 AS sha256,"
+                " f.created_at AS created_at,"
+                " COALESCE(NULLIF(u.nickname, ''), u.username, 'system') AS sender"
+                " FROM files f LEFT JOIN users u ON u.id = f.sender_id WHERE f.id = ?",
+                (file_id,),
+            ).fetchone()
+        return _file_row(row) if row is not None else None
+
+    def list_files(self, room_id: int, limit: int = 50) -> List[Dict[str, Any]]:
+        safe_limit = max(1, min(int(limit), 100))
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT f.id AS id, f.room_id AS room_id, f.original_name AS name,"
+                " f.stored_name AS stored_name, f.size AS size, f.sha256 AS sha256,"
+                " f.created_at AS created_at,"
+                " COALESCE(NULLIF(u.nickname, ''), u.username, 'system') AS sender"
+                " FROM files f LEFT JOIN users u ON u.id = f.sender_id"
+                " WHERE f.room_id = ? ORDER BY f.id DESC LIMIT ?",
+                (room_id, safe_limit),
+            ).fetchall()
+        return [_file_row(row) for row in rows]
+
+    def count_files(self, room_id: int) -> int:
+        with self._lock:
+            return int(
+                self._conn.execute(
+                    "SELECT COUNT(*) FROM files WHERE room_id = ?", (room_id,)
+                ).fetchone()[0]
+            )

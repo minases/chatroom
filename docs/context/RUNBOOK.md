@@ -8,7 +8,7 @@
 |---|---|---|---|
 | Python 版本 | `python3 --version` | 2026-11-25 | 3.14.6 |
 | 回环临时绑定 | 标准库 socket 绑定 `127.0.0.1:0` 并完成中文往返 | 2026-11-25 | 成功 |
-| 全量测试 | `bash scripts/run_tests.sh` | 2026-11-25 | 95 个测试通过，约 7.5 秒 |
+| 全量测试 | `bash scripts/run_tests.sh` | 2026-11-25 | 113 个测试通过，约 11.6 秒 |
 | 服务端启动（回环） | `python3 server.py --port 0` | 2026-11-25 | 成功，打印实际端口 |
 | 服务端启动（局域网绑定） | `python3 server.py --host 0.0.0.0 --port 0` | 2026-11-25 | 成功，打印检测到的局域网地址 |
 | 本机验收脚本 | 见“本机验收记录” | 2026-11-25 | 8/8 通过 |
@@ -23,7 +23,7 @@
 bash scripts/run_tests.sh
 ```
 
-最近一次结果：95 个测试全部通过；其中集成测试会启动真实服务端子进程并占用临时端口。
+最近一次结果：113 个测试全部通过；其中集成测试会启动真实服务端子进程并占用临时端口。
 
 ### 启动服务端
 
@@ -63,6 +63,18 @@ bash scripts/demo_local.sh 9000
 
 脚本会启动服务端并打印两个客户端命令；需要另开两个终端窗口执行。
 
+### 传输文件
+
+在已进入房间的客户端中执行：
+
+```text
+/send ./demo.txt        # 上传，单文件 ≤ 1 MiB
+/files                  # 查看当前房间共享文件
+/get 1 ./downloads      # 按 id 下载到指定目录
+```
+
+服务端默认把文件写入 `data/uploads/`，可用 `--upload-dir` 覆盖；数据库只存元数据与 sha256。下载完成后客户端会重新校验 sha256，不一致不会保存。只有当前房间成员可以上传和下载。
+
 ## 本机验收记录
 
 日期：2026-11-25。环境：macOS，Python 3.14.6，`127.0.0.1` 与 `0.0.0.0` 绑定均可用。
@@ -81,6 +93,15 @@ bash scripts/demo_local.sh 9000
 | 超长帧与坏帧被拒绝 | 通过 | `test_oversized_frame_rejected`、`test_bad_frame_rejected` |
 | 端口被占用时启动失败并提示 | 通过 | `test_port_in_use_reports_failure` |
 | 5 客户端并发广播无丢失、无重复 | 通过 | `test_concurrent_broadcast_no_loss` |
+| 全站列表跨房间显示用户与房间 | 通过 | `test_users_lists_all_online_across_rooms` |
+| 连续发送 50 条房间消息不丢、不触发限流 | 通过 | `test_fifty_consecutive_messages` |
+| 昵称默认等于用户名、改名后广播与列表显示新昵称 | 通过 | `test_change_nickname_updates_broadcast_sender` |
+| 昵称重复（含大小写）被拒绝 | 通过 | `test_duplicate_nickname_rejected`、`test_nickname_conflict_is_case_insensitive` |
+| 按昵称私聊 | 通过 | `test_private_message_by_nickname` |
+| 文件上传下载往返一致、sha256 匹配 | 通过 | `test_small_file_roundtrip`、CLI 文件测试 |
+| 中文文件名、空文件 | 通过 | `test_chinese_filename_preserved`、`test_empty_file_roundtrip` |
+| 超限、乱序、校验失败、非成员下载被拒绝 | 通过 | `test_file_too_large_rejected` 等 4 个用例 |
+| 客户端 `/send` 上传 100 KiB 文件并由另一客户端 `/get` 下载 | 通过 | 2026-11-25 CLI 文件测试，sha256 一致 |
 | 两个 CLI 进程互发中文并正常退出 | 通过 | `CliProcessTests.test_cli_roundtrip` |
 
 证据明细：全量测试为 `python3 -m unittest discover -s tests -v`；本机验收脚本为临时脚本，不随仓库提交，其结论已在上表按项记录。
@@ -109,6 +130,8 @@ bash scripts/demo_local.sh 9000
 3. 超过 5 个客户端或长时间运行的稳定性。
 4. Windows / Linux 终端下的交互渲染与 `readline` 行为。
 5. 移动热点、公共 Wi-Fi 客户端隔离等网络条件。
+6. 接近 1 MiB 上限的文件在真实网络下的传输耗时与稳定性。
+7. 磁盘空间不足、文件类型异常等故障路径。
 
 ## 证据记录原则
 

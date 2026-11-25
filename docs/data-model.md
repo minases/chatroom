@@ -16,7 +16,8 @@
 | 列 | 类型 | 约束 | 说明 |
 |---|---|---|---|
 | `id` | INTEGER | PK AUTOINCREMENT | 用户 ID |
-| `username` | TEXT | NOT NULL, UNIQUE, COLLATE NOCASE | 昵称即账号名 |
+| `username` | TEXT | NOT NULL, UNIQUE, COLLATE NOCASE | 账号名，登录用 |
+| `nickname` | TEXT | NOT NULL, 唯一索引, COLLATE NOCASE | 展示昵称，默认等于用户名，`/nick` 可改 |
 | `password_hash` | BLOB | NOT NULL | PBKDF2-HMAC-SHA256 结果 |
 | `salt` | BLOB | NOT NULL | 16 字节随机盐 |
 | `iterations` | INTEGER | NOT NULL | 迭代次数（当前 200000） |
@@ -59,6 +60,21 @@
 
 私聊不入库（D-010、D-011）。
 
+### files
+
+| 列 | 类型 | 约束 | 说明 |
+|---|---|---|---|
+| `id` | INTEGER | PK AUTOINCREMENT | 文件 ID |
+| `room_id` | INTEGER | FK → rooms(id) ON DELETE CASCADE | 所属房间 |
+| `sender_id` | INTEGER | FK → users(id) ON DELETE SET NULL | 上传者 |
+| `original_name` | TEXT | NOT NULL | 展示文件名 |
+| `stored_name` | TEXT | NOT NULL, UNIQUE | 落盘文件名（UUID 前缀 + 清理后的原名） |
+| `size` | INTEGER | NOT NULL | 字节数 |
+| `sha256` | TEXT | NOT NULL | 内容校验值 |
+| `created_at` | TEXT | NOT NULL | ISO-8601 UTC |
+
+文件实体存放在 `data/uploads/`，数据库只存元数据；`stored_name` 与磁盘文件一一对应。文件上限 1 MiB、每房间 100 个（D-016）。
+
 ## 3. 不变量
 
 1. 用户名全站唯一（不区分 ASCII 大小写）。
@@ -91,7 +107,11 @@
 
 ## 6. 迁移与兼容
 
-- `schema_meta.version` 记录结构版本，当前为 `1`。
-- 幂等建表使用 `CREATE TABLE IF NOT EXISTS`。
+- `schema_meta.version` 记录结构版本，当前为 `2`（v2 新增 `users.nickname` 与唯一索引 `ux_users_nickname`）。
+- 幂等建表使用 `CREATE TABLE IF NOT EXISTS`；升级在 `storage.py` 的 `_migrate()` 中执行：
+  - 旧库缺少 `nickname` 列时执行 `ALTER TABLE users ADD COLUMN nickname TEXT NOT NULL DEFAULT ''`；
+  - 用 `username` 回填空昵称；
+  - `CREATE UNIQUE INDEX IF NOT EXISTS ux_users_nickname ON users(nickname COLLATE NOCASE)`；
+  - 更新 `schema_meta.version` 为 `2`。
 - 结构升级时：新增列用 `ALTER TABLE`，并在 `storage.py` 中按版本分支执行；不得直接删除用户数据。
 - 本文件与 `schema.sql` 必须保持同步，任何 DDL 变化都要在同一次提交中修改两处。

@@ -1,7 +1,7 @@
 # 项目关系图
 
 > 核验日期：2026-11-25  
-> 核验范围：项目文件布局、运行时、已实现入口、数据库位置与端口使用。
+> 核验范围：项目文件布局、运行时、已实现入口、数据库与文件存储位置。
 
 ## 根目录关系
 
@@ -31,14 +31,17 @@
 ├── scripts/
 │   ├── demo_local.sh
 │   └── run_tests.sh
-└── tests/
-    ├── __init__.py
-    ├── test_protocol.py
-    ├── test_storage.py
-    └── test_integration.py
+├── tests/
+│   ├── __init__.py
+│   ├── test_protocol.py
+│   ├── test_storage.py
+│   ├── test_integration.py
+│   └── test_extended.py
+└── data/                    # 运行时生成
+    └── uploads/             # 共享文件实体
 ```
 
-运行后额外生成 `chatroom.db`、`chatroom.db-wal`、`chatroom.db-shm`，均被 `.gitignore` 排除。当前是 Git 仓库（`main` 分支）。
+运行后额外生成 `chatroom.db`、`chatroom.db-wal`、`chatroom.db-shm` 与 `data/uploads/`，均被 `.gitignore` 排除。当前是 Git 仓库（`main` 分支）。
 
 ## 文件职责
 
@@ -46,14 +49,14 @@
 |---|---|
 | `AGENTS.md` | 长期规则、读写边界、验证语义 |
 | `PROJECT_INDEX.md` | 任务路由和职责映射 |
-| `README.md` | 项目用途、当前状态摘要、文档入口 |
-| `protocol.py` | 帧编码/解码、分帧器、错误码与常量 |
-| `storage.py` | SQLite 访问、密码哈希、用户/房间/消息读写 |
-| `server.py` | 监听、会话、认证门禁、广播、私聊、清理、限流 |
-| `client.py` | 连接、认证交互、命令解析、接收线程与渲染 |
-| `schema.sql` | 幂等建表 DDL（版本 1） |
-| `docs/protocol.md` | 通信协议规范 |
-| `docs/data-model.md` | 表结构、约束、生命周期 |
+| `README.md` | 项目用途、当前状态摘要、启动方式 |
+| `protocol.py` | 帧编码/解码、分帧器、错误码、限流与文件常量 |
+| `storage.py` | SQLite 访问、密码哈希、用户/房间/消息/文件元数据 |
+| `server.py` | 监听、会话、认证、广播、私聊、昵称、文件分块收发、清理、限流 |
+| `client.py` | 连接、认证、命令解析、接收线程、渲染、文件上传下载 |
+| `schema.sql` | 幂等建表 DDL（版本 2：users.nickname、files 表） |
+| `docs/protocol.md` | 通信协议规范（含文件传输流程） |
+| `docs/data-model.md` | 表结构、约束、生命周期与迁移 |
 | `docs/chatroom-feasibility-report.md` | GitHub 调研、技术路线与可行性结论 |
 | `docs/context/PLAN.md` | 里程碑、产出与验收标准 |
 | `docs/context/NOW.md` | 当前目标、进展、阻塞、下一步 |
@@ -64,18 +67,21 @@
 | `tests/test_protocol.py` | 协议单元测试（35 个） |
 | `tests/test_storage.py` | 存储单元测试（39 个） |
 | `tests/test_integration.py` | 真实服务端集成测试（21 个） |
+| `tests/test_extended.py` | 在线列表、限流、昵称、文件集成测试（18 个） |
 | `scripts/run_tests.sh` | 全量测试入口 |
 | `scripts/demo_local.sh` | 本机演示启动脚本 |
+| `data/uploads/` | 上传文件落盘目录（运行时生成） |
 | `history/README.md` | 历史归档索引 |
 
 ## 应用对象映射
 
 | 对象 | 路径或状态 |
 |---|---|
-| 服务端入口 | `server.py`，`python3 server.py --host --port --db` |
+| 服务端入口 | `server.py`，`python3 server.py --host --port --db --upload-dir` |
 | 客户端入口 | `client.py`，`python3 client.py --host --port --user [--register]` |
 | 协议定义 | `docs/protocol.md` 与 `protocol.py` 常量 |
 | 数据库 | 默认 `chatroom.db`（SQLite，WAL），`--db` 可覆盖 |
+| 文件存储 | 默认 `data/uploads/`，`--upload-dir` 可覆盖 |
 | 测试 | `tests/`，`bash scripts/run_tests.sh` |
 | 配置 | 无独立配置文件，全部通过命令行参数 |
 | 依赖清单 | 无第三方依赖，仅 Python 标准库 |
@@ -95,11 +101,11 @@
 ## 网络与部署关系
 
 - 默认服务端监听 `127.0.0.1:9000`；局域网演示使用 `--host 0.0.0.0`。
-- 端口、数据库路径、帧上限均可通过命令行参数覆盖。
+- 端口、数据库路径、上传目录、帧上限均可通过命令行参数覆盖。
 - 单账号单会话；房间成员关系只代表在线状态，服务端启动时清空。
 - 服务端为单进程多线程；无容器、无反向代理、无远程部署。
-- 局域网地址由 UDP 路由探测得到，可能命中虚拟网卡；演示前需用 `ifconfig` 核实真实 IP（本地实测检测结果为 `172.20.0.1`）。
+- 局域网地址由 UDP 路由探测得到，可能命中虚拟网卡；演示前需用 `ifconfig` 核实真实 IP。
 
 ## 更新条件
 
-入口、模块、数据库、配置、依赖、运行时、版本控制或部署关系发生变化时更新本文件。产品范围变化则优先更新 [DECISIONS](DECISIONS.md)。
+入口、模块、数据库、文件存储、配置、依赖、运行时、版本控制或部署关系发生变化时更新本文件。产品范围变化则优先更新 [DECISIONS](DECISIONS.md)。

@@ -1,7 +1,7 @@
 # 初步开发计划
 
 > 制定日期：2026-11-25  
-> 状态：进行中（M0）  
+> 状态：M0–M10 全部完成（初步开发与拓展开发均已完成）  
 > 本文件是开发计划的唯一权威来源；产品范围以 [DECISIONS](DECISIONS.md) 为准，当前进展以 [NOW](NOW.md) 为准。
 
 ## 1. 完成定义
@@ -122,3 +122,40 @@
 2. 每个里程碑结束更新 [NOW](NOW.md) 的当前状态表，再汇报。
 3. 只有测试实际通过后，才允许把状态从“待核实”改为“已测试通过”。
 4. 发现计划与用户确认的范围冲突时，先停下汇报，不自行扩大范围。
+
+## 8. 第二阶段：拓展开发（M7–M10）
+
+本阶段在初步开发（M0–M6）之上补齐拓展要求，范围由 [DECISIONS](DECISIONS.md) D-015–D-017 冻结。完成定义：9 项拓展要求均有可演示的实现与测试，全量回归通过，文档同步。
+
+### M7 全站在线列表与限流调优
+
+- 协议：新增 `users` → `users_ok {total, users:[{username, room}]}`；`who` 保持房间级。
+- 服务端：`_on_users` 汇总全部已登录会话；`room_msg` 改用独立令牌桶（容量 40、速率 20/秒），其他命令维持 20/10。
+- 客户端：新增 `/users` 命令。
+- 测试：跨房间用户均出现在 `/users`；`/who` 仍只返回本房间；连续发送 50 条房间消息无丢失、无限流错误。
+- 验收：`tests/test_extended.py` 全绿。
+
+### M8 可改昵称
+
+- 数据：schema v2，`users.nickname TEXT NOT NULL UNIQUE COLLATE NOCASE`；迁移用用户名回填，`schema_meta.version=2`。
+- 协议：注册默认 `nickname=username`；`nick {nickname}` → `nick_ok`；`login_ok` 返回 `username` 与 `nickname`；重名返回 `NICKNAME_TAKEN`。
+- 显示：广播 `sender`、`who`、`users`、系统消息使用昵称；私聊 `to` 先匹配用户名、再匹配昵称。
+- 客户端：`/nick <新昵称>`。
+- 测试：默认昵称、改名、重名拒绝、大小写、改名后广播与列表、按昵称私聊。
+- 兼容：默认昵称等于用户名，M0–M6 的测试断言保持不变。
+
+### M9 简易文件传输
+
+- 数据：`files` 表；文件落盘 `data/uploads/`，UUID 命名防路径穿越。
+- 协议：`file_begin`/`file_chunk`/`file_end`/`file_get`/`file_list` 及对应响应与房间广播 `file_shared`。
+- 限制：单文件 1 MiB；块 4 KiB 原始；每房间 100 个文件；文件名 ≤ 100 字符且去路径；sha256 校验；仅本房间成员可上传下载。
+- 服务端：内存分块缓冲，完成后落盘入库；断线或超时清理未完成上传。
+- 客户端：`/send <路径>`、`/files`、`/get <id> [目录]`。
+- 测试：往返一致性、中文文件名、空文件、超限拒绝、非成员禁止、错误序号、断线清理、并发上传。
+- 验收：两终端互传文件并校验 sha256。
+
+### M10 回归与文档
+
+- 全量回归（预计 110+ 用例）。
+- 更新 `PLAN`、`NOW`、`DECISIONS`、`RISKS`、`MAP`、`RUNBOOK`、`README`、`PROJECT_INDEX`、`protocol`、`data-model`。
+- Git 提交并给出 9 项拓展要求的验收对照表。

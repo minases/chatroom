@@ -9,20 +9,37 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
+import hmac
 import json
 import logging
 import socket
 import sys
 import threading
 import time
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from protocol import (
+    CHAT_BUCKET_CAPACITY,
+    CHAT_BUCKET_RATE,
+    CMD_BUCKET_CAPACITY,
+    CMD_BUCKET_RATE,
     DEFAULT_HISTORY_LIMIT,
+    FILE_BUCKET_CAPACITY,
+    FILE_BUCKET_RATE,
+    FILE_CHUNK_BYTES,
+    FILE_NAME_MAX_LEN,
     IDLE_TIMEOUT_SECONDS,
     MAX_CONTENT_BYTES,
+    MAX_FILE_BYTES,
+    MAX_FILES_PER_ROOM,
     MAX_FRAME_BYTES,
     MAX_HISTORY_LIMIT,
+    UPLOAD_TIMEOUT_SECONDS,
     BadFrame,
     FrameDecoder,
     FrameTooLarge,
@@ -43,6 +60,34 @@ UNLIMITED_TYPES = frozenset({"ping", "quit"})
 DEFAULT_ROOM = "lobby"
 
 
+@dataclass
+class PendingUpload:
+    """一次进行中的文件上传（内存分块缓冲，完成后落盘）。"""
+
+    upload_id: str
+    session: "ClientSession"
+    room_id: int
+    sender_id: int
+    sender_nick: str
+    name: str
+    size: int
+    sha256: str
+    buffer: bytearray = field(default_factory=bytearray)
+    expected_seq: int = 0
+    created_at: float = field(default_factory=time.monotonic)
+
+
+def sanitize_filename(name: str) -> str:
+    """去掉路径成分与不可打印字符，返回安全的基础文件名。"""
+    base = name.replace("\\", "/").split("/")[-1].strip()
+    cleaned = "".join(ch for ch in base if ch.isprintable() and ch not in "\x00")
+    if not cleaned or cleaned in (".", ".."):
+        raise StorageError("文件名非法", "INVALID_ARGUMENT")
+    if len(cleaned) > FILE_NAME_MAX_LEN:
+        cleaned = cleaned[:FILE_NAME_MAX_LEN]
+    return cleaned
+
+
 class ClientSession:
     """一条客户端连接的会话状态。"""
 
@@ -51,11 +96,21 @@ class ClientSession:
         self.addr = addr
         self.user_id: Optional[int] = None
         self.username: Optional[str] = None
+        self.nickname: Optional[str] = None
         self.room_id: Optional[int] = None
         self.room_name: Optional[str] = None
         self.decoder = FrameDecoder(max_frame_bytes)
-        self.bucket = TokenBucket(capacity=20, rate=10.0)
+        self.bucket = TokenBucket(capacity=CMD_BUCKET_CAPACITY, rate=CMD_BUCKET_RATE)
+        # 房间消息单独限流，避免连续聊天被普通命令的阈值误伤。
+        self.chat_bucket = TokenBucket(
+            capacity=CHAT_BUCKET_CAPACITY, rate=CHAT_BUCKET_RATE
+        )
+        # 文件分块独立限流：1 MiB 约 256 块，需要比聊天更大的突发额度。
+        self.file_bucket = TokenBucket(
+            capacity=FILE_BUCKET_CAPACITY, rate=FILE_BUCKET_RATE
+        )
         self.last_active = time.monotonic()
+        self.pending_upload_id: Optional[str] = None
         self._send_lock = threading.Lock()
         self._closed = threading.Event()
         self.cleaned = False
@@ -70,7 +125,7 @@ class ClientSession:
         return self.user_id is not None
 
     def label(self) -> str:
-        who = self.username or "未登录"
+        who = self.nickname or self.username or "未登录"
         return f"{self.addr[0]}:{self.addr[1]}({who})"
 
     # ------------------------------------------------------------------ 发送
@@ -163,6 +218,14 @@ class SessionRegistry:
                     return session
         return None
 
+    def find_by_nickname(self, nickname: str) -> Optional[ClientSession]:
+        target = nickname.casefold()
+        with self._lock:
+            for session in self._sessions:
+                if session.nickname and session.nickname.casefold() == target:
+                    return session
+        return None
+
     def in_room(self, room_id: int) -> List[ClientSession]:
         with self._lock:
             return [s for s in self._sessions if s.room_id == room_id and s.logged_in]
@@ -218,12 +281,17 @@ class ChatServer:
         port: int = 9000,
         db_path: str = "chatroom.db",
         max_frame_bytes: int = MAX_FRAME_BYTES,
+        upload_dir: str = "data/uploads",
     ) -> None:
         self.host = host
         self.port = port
         self.max_frame_bytes = max_frame_bytes
         self.storage = Storage(db_path)
         self.registry = SessionRegistry()
+        self.uploads_dir = Path(upload_dir)
+        self.uploads_dir.mkdir(parents=True, exist_ok=True)
+        self._uploads: Dict[str, PendingUpload] = {}
+        self._upload_lock = threading.Lock()
         self._stop = threading.Event()
         self._shutdown_lock = threading.Lock()
         self._shutdown_done = False
@@ -328,6 +396,7 @@ class ChatServer:
             try:
                 data = conn.recv(4096)
             except socket.timeout:
+                self._expire_upload(session)
                 if time.monotonic() - session.last_active > IDLE_TIMEOUT_SECONDS:
                     log.info("会话空闲超时: %s", session.label())
                     session.send_error("INTERNAL_ERROR", "连接空闲超时")
@@ -362,7 +431,13 @@ class ChatServer:
         if not isinstance(rid, str):
             rid = None
 
-        if msg_type not in UNLIMITED_TYPES and not session.bucket.allow():
+        if msg_type == "room_msg":
+            bucket = session.chat_bucket
+        elif msg_type.startswith("file_"):
+            bucket = session.file_bucket
+        else:
+            bucket = session.bucket
+        if msg_type not in UNLIMITED_TYPES and not bucket.allow():
             session.send_error("RATE_LIMITED", rid=rid)
             return True
 
@@ -391,6 +466,7 @@ class ChatServer:
             return
         session.cleaned = True
         try:
+            self._discard_upload(session)
             if session.logged_in and session.room_id is not None:
                 room_id, room_name = session.room_id, session.room_name or DEFAULT_ROOM
                 try:
@@ -400,7 +476,7 @@ class ChatServer:
                 self._system_event(
                     room_id,
                     room_name,
-                    f"{session.username} 离开了聊天室",
+                    f"{session.nickname} 离开了聊天室",
                     session.user_id,
                     exclude=session,
                 )
@@ -410,6 +486,29 @@ class ChatServer:
             log.info("会话结束: %s", session.label())
 
     # ------------------------------------------------------------------ 工具
+    def _discard_upload(self, session: ClientSession) -> None:
+        """丢弃会话当前进行中的上传（断线、超时或错误）。"""
+        upload_id = session.pending_upload_id
+        session.pending_upload_id = None
+        if not upload_id:
+            return
+        with self._upload_lock:
+            self._uploads.pop(upload_id, None)
+
+    def _expire_upload(self, session: ClientSession) -> None:
+        """上传超时检查，在连接空闲分支调用。"""
+        upload_id = session.pending_upload_id
+        if not upload_id:
+            return
+        with self._upload_lock:
+            pending = self._uploads.get(upload_id)
+        if pending is None:
+            session.pending_upload_id = None
+            return
+        if time.monotonic() - pending.created_at > UPLOAD_TIMEOUT_SECONDS:
+            self._discard_upload(session)
+            session.send_error("FILE_STATE", "上传超时，已取消")
+
     def _broadcast_room(
         self,
         room_id: int,
@@ -453,7 +552,7 @@ class ChatServer:
             self._system_event(
                 old_id,
                 old_name or DEFAULT_ROOM,
-                f"{session.username} 离开了房间",
+                f"{session.nickname} 离开了房间",
                 session.user_id,
                 exclude=session,
             )
@@ -464,7 +563,7 @@ class ChatServer:
             self._system_event(
                 room_id,
                 room_name,
-                f"{session.username} 进入了房间",
+                f"{session.nickname} 进入了房间",
                 session.user_id,
                 exclude=session,
             )
@@ -513,6 +612,7 @@ class ChatServer:
             return True
         session.user_id = info["id"]
         session.username = info["username"]
+        session.nickname = info["nickname"]
         session.room_id = lobby["id"]
         session.room_name = lobby["name"]
         self.storage.join_room(lobby["id"], session.user_id)
@@ -523,13 +623,14 @@ class ChatServer:
                 rid,
                 user_id=session.user_id,
                 username=session.username,
+                nickname=session.nickname,
                 room=session.room_name,
             )
         )
         self._system_event(
             session.room_id,
             session.room_name,
-            f"{session.username} 进入了房间",
+            f"{session.nickname} 进入了房间",
             session.user_id,
             exclude=session,
         )
@@ -544,16 +645,34 @@ class ChatServer:
             self._system_event(
                 room_id,
                 room_name,
-                f"{session.username} 离开了房间",
+                f"{session.nickname} 离开了房间",
                 session.user_id,
                 exclude=session,
             )
         log.info("退出登录: %s", session.label())
         session.user_id = None
         session.username = None
+        session.nickname = None
         session.room_id = None
         session.room_name = None
         session.send(_ok("logout_ok", rid))
+        return True
+
+    def _on_nick(
+        self, session: ClientSession, frame: Dict[str, Any], rid: Optional[str]
+    ) -> bool:
+        nickname = self._require_str(frame, "nickname")
+        old = session.nickname or session.username
+        new = self.storage.update_nickname(session.user_id, nickname)  # type: ignore[arg-type]
+        session.nickname = new
+        session.send(_ok("nick_ok", rid, nickname=new))
+        if session.room_id is not None:
+            self._system_event(
+                session.room_id,
+                session.room_name or DEFAULT_ROOM,
+                f"{old} 改名为 {new}",
+                session.user_id,
+            )
         return True
 
     def _on_quit(
@@ -630,7 +749,7 @@ class ChatServer:
             make_frame(
                 "message",
                 room=session.room_name,
-                sender=session.username,
+                sender=session.nickname or session.username,
                 content=content,
                 msg_id=msg_id,
                 ts=ts,
@@ -649,9 +768,15 @@ class ChatServer:
         if session.username and to.casefold() == session.username.casefold():
             session.send_error("INVALID_ARGUMENT", "不能给自己发私聊", rid)
             return True
-        target = self.registry.find_by_username(to)
+        # 私聊寻址：先按用户名精确匹配，再按昵称匹配，避免昵称与用户名混淆。
+        target = self.registry.find_by_username(to) or self.registry.find_by_nickname(
+            to
+        )
         if target is None:
-            if self.storage.get_user_by_name(to) is None:
+            known = self.storage.get_user_by_name(to) or self.storage.get_user_by_nickname(
+                to
+            )
+            if known is None:
                 session.send_error("TARGET_NOT_FOUND", f"用户不存在: {to}", rid)
             else:
                 session.send_error("TARGET_OFFLINE", f"用户不在线: {to}", rid)
@@ -659,12 +784,18 @@ class ChatServer:
         if not target.send(
             make_frame(
                 "private_message",
-                **{"from": session.username, "content": content, "ts": utc_now()},
+                **{
+                    "from": session.nickname or session.username,
+                    "content": content,
+                    "ts": utc_now(),
+                },
             )
         ):
             session.send_error("TARGET_OFFLINE", f"用户连接已断开: {to}", rid)
             return True
-        session.send(_ok("dm_ok", rid, to=target.username))
+        session.send(
+            _ok("dm_ok", rid, to=target.nickname or target.username)
+        )
         return True
 
     def _on_history(
@@ -701,9 +832,235 @@ class ChatServer:
             session.send_error("NOT_IN_ROOM", rid=rid)
             return True
         users = sorted(
-            s.username for s in self.registry.in_room(session.room_id) if s.username
+            (s.nickname or s.username)
+            for s in self.registry.in_room(session.room_id)
+            if s.username
         )
         session.send(_ok("who_ok", rid, room=session.room_name, users=users))
+        return True
+
+    def _on_users(
+        self, session: ClientSession, frame: Dict[str, Any], rid: Optional[str]
+    ) -> bool:
+        """全站在线列表，跨房间返回用户名与所在房间。"""
+        online = [
+            {
+                "username": s.username,
+                "nickname": s.nickname or s.username,
+                "room": s.room_name or "",
+            }
+            for s in self.registry.snapshot()
+            if s.logged_in and s.username
+        ]
+        online.sort(key=lambda item: (item["room"], item["nickname"]))
+        session.send(_ok("users_ok", rid, total=len(online), users=online))
+        return True
+
+    # ------------------------------------------------------------------ 文件
+    def _on_file_begin(
+        self, session: ClientSession, frame: Dict[str, Any], rid: Optional[str]
+    ) -> bool:
+        name = sanitize_filename(self._require_str(frame, "name"))
+        size = frame.get("size")
+        sha = frame.get("sha256")
+        if isinstance(size, bool) or not isinstance(size, int):
+            raise StorageError("size 必须是整数", "INVALID_ARGUMENT")
+        if size < 0 or size > MAX_FILE_BYTES:
+            raise StorageError("文件超过大小上限", "FILE_TOO_LARGE")
+        if (
+            not isinstance(sha, str)
+            or len(sha) != 64
+            or any(ch not in "0123456789abcdef" for ch in sha.lower())
+        ):
+            raise StorageError("sha256 必须是 64 位十六进制", "INVALID_ARGUMENT")
+        if session.room_id is None:
+            session.send_error("NOT_IN_ROOM", rid=rid)
+            return True
+        if session.pending_upload_id:
+            raise StorageError("已有未完成的上传", "FILE_STATE")
+        if self.storage.count_files(session.room_id) >= MAX_FILES_PER_ROOM:
+            raise StorageError("房间文件数量已达上限", "FILE_STATE")
+
+        upload_id = uuid.uuid4().hex
+        pending = PendingUpload(
+            upload_id=upload_id,
+            session=session,
+            room_id=session.room_id,
+            sender_id=session.user_id,  # type: ignore[arg-type]
+            sender_nick=session.nickname or session.username or "",
+            name=name,
+            size=size,
+            sha256=sha.lower(),
+        )
+        with self._upload_lock:
+            self._uploads[upload_id] = pending
+        session.pending_upload_id = upload_id
+        session.send(_ok("file_begin_ok", rid, upload_id=upload_id))
+        return True
+
+    def _on_file_chunk(
+        self, session: ClientSession, frame: Dict[str, Any], rid: Optional[str]
+    ) -> bool:
+        upload_id = self._require_str(frame, "upload_id")
+        seq = frame.get("seq")
+        raw = frame.get("data")
+        if isinstance(seq, bool) or not isinstance(seq, int) or seq < 0:
+            raise StorageError("seq 必须是非负整数", "INVALID_ARGUMENT")
+        if not isinstance(raw, str) or not raw:
+            raise StorageError("缺少 data", "INVALID_ARGUMENT")
+        try:
+            chunk = base64.b64decode(raw, validate=True)
+        except (ValueError, TypeError) as exc:
+            raise StorageError("data 不是合法 base64", "INVALID_ARGUMENT") from exc
+        with self._upload_lock:
+            pending = self._uploads.get(upload_id)
+        if pending is None or pending.session is not session:
+            raise StorageError("上传会话不存在", "FILE_STATE")
+        if seq != pending.expected_seq:
+            raise StorageError(
+                f"分块序号错误，期望 {pending.expected_seq}", "FILE_STATE"
+            )
+        if len(chunk) > FILE_CHUNK_BYTES:
+            raise StorageError("分块超过大小上限", "FILE_TOO_LARGE")
+        if len(pending.buffer) + len(chunk) > pending.size:
+            raise StorageError("数据超出声明大小", "FILE_STATE")
+        pending.buffer.extend(chunk)
+        pending.expected_seq += 1
+        session.send(_ok("file_chunk_ok", rid, seq=seq, received=len(pending.buffer)))
+        return True
+
+    def _on_file_end(
+        self, session: ClientSession, frame: Dict[str, Any], rid: Optional[str]
+    ) -> bool:
+        upload_id = self._require_str(frame, "upload_id")
+        with self._upload_lock:
+            pending = self._uploads.get(upload_id)
+        if pending is None or pending.session is not session:
+            raise StorageError("上传会话不存在", "FILE_STATE")
+        if len(pending.buffer) != pending.size:
+            self._discard_upload(session)
+            raise StorageError("文件数据不完整", "FILE_STATE")
+        digest = hashlib.sha256(pending.buffer).hexdigest()
+        if not hmac.compare_digest(digest, pending.sha256):
+            self._discard_upload(session)
+            raise StorageError("文件校验失败", "FILE_STATE")
+
+        stored_name = f"{uuid.uuid4().hex}_{pending.name}"
+        target = self.uploads_dir / stored_name
+        try:
+            target.write_bytes(pending.buffer)
+        except OSError as exc:
+            self._discard_upload(session)
+            raise StorageError("文件写入失败", "INTERNAL_ERROR") from exc
+
+        file_id = self.storage.add_file(
+            pending.room_id,
+            pending.sender_id,
+            pending.name,
+            stored_name,
+            pending.size,
+            pending.sha256,
+        )
+        self._discard_upload(session)
+        session.send(
+            _ok(
+                "file_ok",
+                rid,
+                file_id=file_id,
+                name=pending.name,
+                size=pending.size,
+                sha256=pending.sha256,
+            )
+        )
+        if session.room_id == pending.room_id:
+            self._broadcast_room(
+                pending.room_id,
+                make_frame(
+                    "file_shared",
+                    file_id=file_id,
+                    name=pending.name,
+                    size=pending.size,
+                    sha256=pending.sha256,
+                    **{"from": pending.sender_nick},
+                    ts=utc_now(),
+                ),
+            )
+        return True
+
+    def _on_file_get(
+        self, session: ClientSession, frame: Dict[str, Any], rid: Optional[str]
+    ) -> bool:
+        file_id = frame.get("file_id")
+        if isinstance(file_id, bool) or not isinstance(file_id, int) or file_id <= 0:
+            raise StorageError("file_id 必须是正整数", "INVALID_ARGUMENT")
+        record = self.storage.get_file(file_id)
+        if record is None:
+            raise StorageError(f"文件不存在: {file_id}", "FILE_NOT_FOUND")
+        if not self.storage.is_member(record["room_id"], session.user_id):
+            raise StorageError("仅房间成员可下载", "NOT_ROOM_MEMBER")
+        path = self.uploads_dir / record["stored_name"]
+        if not path.is_file():
+            raise StorageError("文件数据已丢失", "FILE_NOT_FOUND")
+
+        session.send(
+            _ok(
+                "file_download_begin",
+                rid,
+                file_id=file_id,
+                name=record["name"],
+                size=record["size"],
+                sha256=record["sha256"],
+            )
+        )
+        with path.open("rb") as handle:
+            seq = 0
+            while True:
+                chunk = handle.read(FILE_CHUNK_BYTES)
+                if not chunk:
+                    break
+                session.send(
+                    make_frame(
+                        "file_chunk",
+                        file_id=file_id,
+                        seq=seq,
+                        data=base64.b64encode(chunk).decode("ascii"),
+                    )
+                )
+                seq += 1
+        session.send(_ok("file_download_end", rid, file_id=file_id))
+        return True
+
+    def _on_file_list(
+        self, session: ClientSession, frame: Dict[str, Any], rid: Optional[str]
+    ) -> bool:
+        room_arg = frame.get("room")
+        if room_arg is not None and not isinstance(room_arg, str):
+            raise StorageError("room 必须是字符串", "INVALID_ARGUMENT")
+        if isinstance(room_arg, str) and room_arg.strip():
+            room = self.storage.get_room(room_arg)
+            if room is None:
+                raise StorageError(f"房间不存在: {room_arg}", "ROOM_NOT_FOUND")
+            if not self.storage.is_member(room["id"], session.user_id):
+                raise StorageError("仅房间成员可查看", "NOT_ROOM_MEMBER")
+            room_id, room_name = room["id"], room["name"]
+        else:
+            if session.room_id is None:
+                session.send_error("NOT_IN_ROOM", rid=rid)
+                return True
+            room_id, room_name = session.room_id, session.room_name
+        files = self.storage.list_files(room_id, 50)
+        payload = [
+            {
+                "file_id": item["id"],
+                "name": item["name"],
+                "size": item["size"],
+                "sha256": item["sha256"],
+                "sender": item["sender"],
+                "ts": item["created_at"],
+            }
+            for item in files
+        ]
+        session.send(_ok("file_list_ok", rid, room=room_name, files=payload))
         return True
 
 
@@ -717,6 +1074,9 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=MAX_FRAME_BYTES,
         help=f"单帧字节上限，默认 {MAX_FRAME_BYTES}",
+    )
+    parser.add_argument(
+        "--upload-dir", default="data/uploads", help="文件上传目录，默认 data/uploads"
     )
     return parser
 
@@ -732,7 +1092,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         stream=sys.stdout,
     )
     try:
-        server = ChatServer(args.host, args.port, args.db, args.max_frame)
+        server = ChatServer(
+            args.host, args.port, args.db, args.max_frame, args.upload_dir
+        )
     except OSError as exc:
         print(f"启动失败（端口可能被占用）: {exc}", file=sys.stderr)
         return 1

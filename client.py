@@ -8,14 +8,20 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import getpass
+import hashlib
 import itertools
+import os
 import socket
 import sys
 import threading
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from protocol import (
+    FILE_CHUNK_BYTES,
+    MAX_FILE_BYTES,
     QUIT_ACK_TIMEOUT_SECONDS,
     BadFrame,
     FrameDecoder,
@@ -39,6 +45,13 @@ COLORS = {
     "reset": "\033[0m",
 }
 
+
+def _safe_save_name(name: str) -> str:
+    """去掉路径成分，得到可安全落盘的文件名。"""
+    base = os.path.basename(str(name).replace("\\", "/")).strip()
+    cleaned = "".join(ch for ch in base if ch.isprintable() and ch not in "/\\\x00")
+    return cleaned or "download.bin"
+
 HELP_TEXT = """可用命令：
   /help                显示本帮助
   /rooms               查看房间列表与人数
@@ -46,8 +59,13 @@ HELP_TEXT = """可用命令：
   /join <房间名>       进入房间
   /leave               离开当前房间，回到 lobby
   /who                 查看当前房间在线成员
+  /users               查看全站在线用户及所在房间
+  /nick <新昵称>       修改昵称（全站唯一）
   /history [条数]      查看当前房间最近消息（默认 20）
   /msg <用户> <内容>   发送私聊（仅在线用户）
+  /send <路径>         上传文件到当前房间（≤1 MiB）
+  /files [房间]        查看房间共享文件
+  /get <id> [目录]     下载共享文件
   /logout              退出登录但保持连接
   /login               重新登录
   /quit                结束会话并退出
@@ -174,13 +192,22 @@ class ChatClient:
 class ChatCLI:
     """终端界面：命令解析、渲染与主输入循环。"""
 
-    def __init__(self, client: ChatClient, username: str, room: str = "lobby") -> None:
+    def __init__(
+        self,
+        client: ChatClient,
+        username: str,
+        room: str = "lobby",
+        nickname: Optional[str] = None,
+    ) -> None:
         self.client = client
         self.username = username
+        self.nickname = nickname or username
         self.room = room
         self.use_color = sys.stdout.isatty()
         self.interactive = sys.stdin.isatty()
         self._print_lock = threading.Lock()
+        self.downloads: Dict[int, Dict[str, Any]] = {}
+        self.download_dir = "."
 
     # ------------------------------------------------------------------ 渲染
     def _colorize(self, text: str, color: Optional[str]) -> str:
@@ -189,7 +216,7 @@ class ChatCLI:
         return f"{COLORS.get(color, '')}{text}{COLORS['reset']}"
 
     def prompt(self) -> str:
-        return f"[{self.room}] {self.username}> "
+        return f"[{self.room}] {self.nickname}> "
 
     def print_async(self, text: str, color: Optional[str] = None) -> None:
         """打印推送内容；交互模式下重绘输入提示符。"""
@@ -225,6 +252,19 @@ class ChatCLI:
                 f"[私聊] {frame.get('from', '?')} → 你: {frame.get('content', '')}",
                 "magenta",
             )
+        elif ftype == "file_shared":
+            self.print_async(
+                f"[文件] {frame.get('from', '?')} 分享了 {frame.get('name')}"
+                f"（{frame.get('size')} 字节，id={frame.get('file_id')}），"
+                f"用 /get {frame.get('file_id')} 下载",
+                "green",
+            )
+        elif ftype == "file_download_begin":
+            self._begin_download(frame)
+        elif ftype == "file_chunk":
+            self._receive_download_chunk(frame)
+        elif ftype == "file_download_end":
+            self._finish_download(frame)
         elif ftype == "error":
             self.print_async(
                 f"错误[{frame.get('code', '?')}]: {frame.get('message', '')}", "red"
@@ -234,6 +274,65 @@ class ChatCLI:
         elif ftype == "protocol_error":
             self.print_async(f"协议错误: {frame.get('message', '')}", "red")
         # 其余带 rid 的响应由 request 消费，不会到这里。
+
+    # ------------------------------------------------------------------ 下载
+    def _begin_download(self, frame: Dict[str, Any]) -> None:
+        file_id = frame.get("file_id")
+        if not isinstance(file_id, int):
+            return
+        self.downloads[file_id] = {
+            "name": str(frame.get("name", "download.bin")),
+            "size": int(frame.get("size", 0)),
+            "sha256": str(frame.get("sha256", "")),
+            "buffer": bytearray(),
+            "seq": 0,
+        }
+        self.print_async(
+            f"开始下载 {frame.get('name')}（{frame.get('size')} 字节）...", "dim"
+        )
+
+    def _receive_download_chunk(self, frame: Dict[str, Any]) -> None:
+        file_id = frame.get("file_id")
+        state = self.downloads.get(file_id) if isinstance(file_id, int) else None
+        if state is None:
+            return
+        if frame.get("seq") != state["seq"]:
+            self.downloads.pop(file_id, None)
+            self.print_async("下载分块序号错误，已中止。", "red")
+            return
+        try:
+            state["buffer"].extend(base64.b64decode(frame.get("data", ""), validate=True))
+        except (ValueError, TypeError):
+            self.downloads.pop(file_id, None)
+            self.print_async("下载数据损坏，已中止。", "red")
+            return
+        state["seq"] += 1
+
+    def _finish_download(self, frame: Dict[str, Any]) -> None:
+        file_id = frame.get("file_id")
+        state = self.downloads.pop(file_id, None) if isinstance(file_id, int) else None
+        if state is None:
+            return
+        data = bytes(state["buffer"])
+        if len(data) != state["size"]:
+            self.print_async(
+                f"下载不完整：{len(data)}/{state['size']} 字节，未保存。", "red"
+            )
+            return
+        digest = hashlib.sha256(data).hexdigest()
+        if digest != state["sha256"]:
+            self.print_async("下载校验失败（sha256 不一致），未保存。", "red")
+            return
+        target = Path(self.download_dir).expanduser() / _safe_save_name(state["name"])
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        except OSError as exc:
+            self.print_async(f"保存失败: {exc}", "red")
+            return
+        self.print_async(
+            f"已保存 {target}（{len(data)} 字节，sha256 校验通过）", "green"
+        )
 
     # ------------------------------------------------------------------ 请求
     def _request(self, frame_type: str, **fields: Any) -> Optional[Dict[str, Any]]:
@@ -305,10 +404,20 @@ class ChatCLI:
             self.cmd_leave()
         elif cmd == "/who":
             self.cmd_who()
+        elif cmd == "/users":
+            self.cmd_users()
+        elif cmd == "/nick":
+            self.cmd_nick(arg)
         elif cmd == "/history":
             self.cmd_history(arg)
         elif cmd == "/msg":
             self.cmd_msg(arg)
+        elif cmd == "/send":
+            self.cmd_send(arg)
+        elif cmd == "/files":
+            self.cmd_files(arg)
+        elif cmd == "/get":
+            self.cmd_get(arg)
         elif cmd == "/logout":
             self.cmd_logout()
         elif cmd == "/login":
@@ -350,6 +459,28 @@ class ChatCLI:
         users = "、".join(frame.get("users", []))
         self.print_async(f"[{frame.get('room', self.room)}] 在线: {users}", "blue")
 
+    def cmd_users(self) -> None:
+        frame = self._request("users")
+        if frame is None:
+            return
+        users = frame.get("users", [])
+        if not users:
+            self.print_async("当前没有在线用户。", "dim")
+            return
+        parts = [f"{u.get('nickname') or u['username']}@{u['room']}" for u in users]
+        self.print_async(
+            f"全站在线({frame.get('total', len(users))}): " + "、".join(parts), "blue"
+        )
+
+    def cmd_nick(self, arg: str) -> None:
+        if not arg:
+            self.print_async("用法: /nick <新昵称>", "red")
+            return
+        frame = self._request("nick", nickname=arg)
+        if frame is not None:
+            self.nickname = frame.get("nickname", arg)
+            self.print_async(f"昵称已改为: {self.nickname}", "green")
+
     def cmd_history(self, arg: str) -> None:
         limit = 20
         if arg:
@@ -384,6 +515,93 @@ class ChatCLI:
         if frame is not None:
             self.print_async(f"已私聊 {frame.get('to')}", "dim")
 
+    def cmd_send(self, arg: str) -> None:
+        if not arg:
+            self.print_async("用法: /send <文件路径>", "red")
+            return
+        path = Path(arg).expanduser()
+        if not path.is_file():
+            self.print_async(f"文件不存在: {path}", "red")
+            return
+        try:
+            data = path.read_bytes()
+        except OSError as exc:
+            self.print_async(f"读取失败: {exc}", "red")
+            return
+        if len(data) > MAX_FILE_BYTES:
+            self.print_async(
+                f"文件超过上限 {MAX_FILE_BYTES} 字节（当前 {len(data)}）", "red"
+            )
+            return
+        sha = hashlib.sha256(data).hexdigest()
+        begin = self._request(
+            "file_begin", name=path.name, size=len(data), sha256=sha
+        )
+        if begin is None:
+            return
+        upload_id = begin.get("upload_id")
+        if not isinstance(upload_id, str):
+            self.print_async("服务端未返回上传标识。", "red")
+            return
+        seq = 0
+        for offset in range(0, len(data), FILE_CHUNK_BYTES):
+            chunk = data[offset : offset + FILE_CHUNK_BYTES]
+            ack = self._request(
+                "file_chunk",
+                upload_id=upload_id,
+                seq=seq,
+                data=base64.b64encode(chunk).decode("ascii"),
+            )
+            if ack is None:
+                self.print_async("上传中断。", "red")
+                return
+            seq += 1
+        done = self._request("file_end", upload_id=upload_id)
+        if done is not None:
+            self.print_async(
+                f"已上传 {done.get('name')}（id={done.get('file_id')}，"
+                f"{done.get('size')} 字节）",
+                "green",
+            )
+
+    def cmd_files(self, arg: str) -> None:
+        fields: Dict[str, Any] = {}
+        if arg:
+            fields["room"] = arg
+        frame = self._request("file_list", **fields)
+        if frame is None:
+            return
+        files = frame.get("files", [])
+        room = frame.get("room", self.room)
+        if not files:
+            self.print_async(f"[{room}] 暂无共享文件。", "dim")
+            return
+        self.print_async(f"[{room}] 共享文件 {len(files)} 个：", "blue")
+        for item in files:
+            self.print_async(
+                f"  #{item.get('file_id')} {item.get('name')}"
+                f"（{item.get('size')} 字节）by {item.get('sender')}"
+            )
+
+    def cmd_get(self, arg: str) -> None:
+        pieces = arg.split(maxsplit=1)
+        if not pieces:
+            self.print_async("用法: /get <文件id> [保存目录]", "red")
+            return
+        try:
+            file_id = int(pieces[0])
+        except ValueError:
+            self.print_async("文件 id 必须是整数", "red")
+            return
+        if file_id <= 0:
+            self.print_async("文件 id 必须是正整数", "red")
+            return
+        if len(pieces) > 1 and pieces[1].strip():
+            self.download_dir = pieces[1].strip()
+        self.print_async(f"正在请求文件 #{file_id} ...", "dim")
+        # 下载由服务端主动推送多帧，不建立请求等待，交给事件处理。
+        self.client.send("file_get", file_id=file_id)
+
     def cmd_logout(self) -> None:
         frame = self._request("logout")
         if frame is not None:
@@ -398,8 +616,9 @@ class ChatCLI:
         frame = self._request("login", username=username, password=password)
         if frame is not None:
             self.username = frame.get("username", username)
+            self.nickname = frame.get("nickname", self.username)
             self.room = frame.get("room", "lobby")
-            self.print_async(f"已登录: {self.username}", "green")
+            self.print_async(f"已登录: {self.nickname}", "green")
 
     def cmd_quit(self) -> None:
         self.print_async("正在结束会话...", "dim")
@@ -485,6 +704,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             client,
             username=str(login.get("username", username)),
             room=str(login.get("room", "lobby")),
+            nickname=login.get("nickname"),
         )
         if args.no_color:
             cli.use_color = False
