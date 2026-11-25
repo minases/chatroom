@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+chatroom.db
+chatroom.db-wal
+chatroom.db-shm
+.DS_Store
+*.log
