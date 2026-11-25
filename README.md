@@ -1,14 +1,51 @@
 # Python 多房间聊天室
 
-本项目面向网络编程演示，使用 Python 和终端命令行实现多房间聊天室客户端/服务端。已确认的产品范围和边界以 [DECISIONS](docs/context/DECISIONS.md) 为准，开发计划以 [PLAN](docs/context/PLAN.md) 为准。
+一个用于网络编程演示的多房间终端聊天室，使用 Python 标准库实现 TCP 长连接、账号登录、房间群聊、私聊、SQLite 持久化与 `/quit` 正常退出。
+
+产品范围以 [DECISIONS](docs/context/DECISIONS.md) 为准，开发计划以 [PLAN](docs/context/PLAN.md) 为准。
 
 ## 当前状态
 
-处于初步开发阶段：M0 工程基线已完成（协议规范、数据模型、建表脚本、Git 初始化），**代码尚未开始，尚无可用启动方式**。详细的当前目标、进展、阻塞和下一步见 [NOW](docs/context/NOW.md)；不得把规划中的功能视为现有能力。
+初步开发已完成并经过本机测试：95 个自动化测试通过，本机 8 项验收通过（2026-11-25）。局域网跨机联机**尚未验证**。详细状态见 [NOW](docs/context/NOW.md)。
 
-## 使用方式
+## 快速开始
 
-待核实：应用入口、启动参数、账号流程和数据库初始化尚未实现。当前没有可复制的已执行启动方式；M5 完成后在 [RUNBOOK](docs/context/RUNBOOK.md) 记录实际命令、前置条件和验证结果。
+要求 Python 3.10+，无第三方依赖。
+
+```bash
+# 终端 1：启动服务端
+python3 server.py --host 127.0.0.1 --port 9000
+
+# 终端 2：注册并登录
+python3 client.py --port 9000 --user alice --register
+
+# 终端 3：第二个用户
+python3 client.py --port 9000 --user bob --register
+```
+
+进入客户端后直接输入文字即发送到当前房间；输入 `/help` 查看全部命令。常用命令：
+
+```text
+/rooms   /create <房间>   /join <房间>   /leave
+/who     /history [条数]  /msg <用户> <内容>
+/quit
+```
+
+一键演示（启动服务端并提示两个客户端命令）：
+
+```bash
+bash scripts/demo_local.sh 9000
+```
+
+局域网演示：服务端使用 `--host 0.0.0.0`，客户端使用服务端的局域网 IP。步骤与注意事项见 [RUNBOOK](docs/context/RUNBOOK.md)。
+
+## 测试
+
+```bash
+bash scripts/run_tests.sh
+```
+
+包含协议单元测试、存储单元测试与启动真实服务端的集成测试。
 
 ## 文档入口
 
@@ -19,7 +56,7 @@
 - [协议规范](docs/protocol.md)：帧格式、错误码与分帧规则。
 - [数据模型](docs/data-model.md)：表结构、约束与生命周期。
 - [项目关系图](docs/context/MAP.md)：目录、运行时与配置关系。
-- [运行手册](docs/context/RUNBOOK.md)：已验证操作与待执行验证。
+- [运行手册](docs/context/RUNBOOK.md)：已验证命令与待执行验证。
 - [已确认决定](docs/context/DECISIONS.md)：范围与方案依据。
 - [风险清单](docs/context/RISKS.md)：阻碍、风险和验证缺口。
 - [可行性报告](docs/chatroom-feasibility-report.md)：GitHub 调研、实现方式和路线比较。
@@ -27,4 +64,14 @@
 
 ## 环境
 
-环境及运行时关系的权威记录见 [MAP](docs/context/MAP.md)。本机回环地址的临时监听已在当前执行环境实测可用，但聊天室服务端监听、双客户端联机和局域网连接尚未验证，状态见 [NOW](docs/context/NOW.md)。
+环境及运行时关系见 [MAP](docs/context/MAP.md)。本机回环与 `0.0.0.0` 绑定已验证；局域网跨机连接待核实。
+
+## 参考文献
+
+实现为独立编写，以下项目仅用于调研与模式参考，未复制源码：
+
+- [niyatichoubal-code/lan-chat](https://github.com/niyatichoubal-code/lan-chat)
+- [kassam-99/Group-Chat-Python](https://github.com/kassam-99/Group-Chat-Python)
+- [Uzarel/pyChat](https://github.com/Uzarel/pyChat)
+- [jabezedu/java-chat-system](https://github.com/jabezedu/java-chat-system)
+- [socketio/chat-example](https://github.com/socketio/chat-example)

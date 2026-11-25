@@ -15,6 +15,7 @@
 | 修改表结构或查询 | [data-model](docs/data-model.md) → [schema.sql](schema.sql) | 已确认表、约束与迁移关系 |
 | 修改入口、代码或配置 | [MAP](docs/context/MAP.md) → 目标文件 | 已确认实际文件和依赖关系 |
 | 运行、测试、联机演示 | [RUNBOOK](docs/context/RUNBOOK.md) | 已确认前置条件和验证方式 |
+| 跑测试或本机演示 | [scripts/run_tests.sh](scripts/run_tests.sh)、[scripts/demo_local.sh](scripts/demo_local.sh) | 已确认命令与预期输出 |
 | 分析失败、并发或安全风险 | [RISKS](docs/context/RISKS.md) | 已找到有证据的风险或明确标记“待核实” |
 | 对比 GitHub 方案或协议 | [可行性报告](docs/chatroom-feasibility-report.md) §4–§6 | 已获得所需实现方式与取舍 |
 | 查看长期协作规则 | [AGENTS](AGENTS.md) | 已完整理解适用规则 |
@@ -36,6 +37,8 @@
 | 通信协议规范 | [docs/protocol.md](docs/protocol.md) |
 | 数据模型与表结构说明 | [docs/data-model.md](docs/data-model.md) |
 | 建表 DDL | [schema.sql](schema.sql) |
+| 测试入口 | [tests/](tests/)、[scripts/run_tests.sh](scripts/run_tests.sh) |
+| 本机演示脚本 | [scripts/demo_local.sh](scripts/demo_local.sh) |
 | 技术调研与路线比较 | [docs/chatroom-feasibility-report.md](docs/chatroom-feasibility-report.md) |
 | 历史归档索引 | [history/README.md](history/README.md) |
 

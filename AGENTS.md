@@ -52,6 +52,8 @@
 |---|---|
 | 接续开发、查看当前进度 | [docs/context/NOW.md](docs/context/NOW.md) |
 | 查看开发计划与里程碑 | [docs/context/PLAN.md](docs/context/PLAN.md) |
+| 实现或修改协议 | [docs/protocol.md](docs/protocol.md) |
+| 修改表结构或查询 | [docs/data-model.md](docs/data-model.md) → [schema.sql](schema.sql) |
 | 确认已定范围 | [docs/context/DECISIONS.md](docs/context/DECISIONS.md) |
 | 定位代码或文档 | [PROJECT_INDEX.md](PROJECT_INDEX.md) |
 | 了解目录、运行时和环境关系 | [docs/context/MAP.md](docs/context/MAP.md) |
