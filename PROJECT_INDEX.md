@@ -19,6 +19,7 @@
 | 分析失败、并发或安全风险 | [RISKS](docs/context/RISKS.md) | 已找到有证据的风险或明确标记“待核实” |
 | 对比 GitHub 方案或协议 | [可行性报告](docs/chatroom-feasibility-report.md) §4–§6 | 已获得所需实现方式与取舍 |
 | 查看长期协作规则 | [AGENTS](AGENTS.md) | 已完整理解适用规则 |
+| 生成或查看课程报告 | [REPORT.md](REPORT.md) / [REPORT.docx](REPORT.docx) | 已找到对应章节或附录代码 |
 | 追溯已归档的决定或证据 | [历史索引](history/README.md) | 只读命中的历史条目及必要上下文 |
 
 ## 当前职责文件
@@ -41,6 +42,7 @@
 | 本机演示脚本 | [scripts/demo_local.sh](scripts/demo_local.sh) |
 | 技术调研与路线比较 | [docs/chatroom-feasibility-report.md](docs/chatroom-feasibility-report.md) |
 | 历史归档索引 | [history/README.md](history/README.md) |
+| 课程报告（提交用） | [REPORT.md](REPORT.md)、[REPORT.docx](REPORT.docx) |
 
 ## 当前状态入口
 

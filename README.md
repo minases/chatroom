@@ -53,6 +53,7 @@ bash scripts/run_tests.sh
 
 ## 文档入口
 
+- [项目报告](REPORT.md)（[Word 版](REPORT.docx)）：提示词、关键代码、问题解决、验收问答、运行展示与全部代码附录。
 - [项目索引](PROJECT_INDEX.md)：按任务定位资料。
 - [开发计划](docs/context/PLAN.md)：里程碑、产出与验收标准。
 - [协作规则](AGENTS.md)：读写范围、修改和验证约定。
