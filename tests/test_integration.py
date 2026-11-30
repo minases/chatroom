@@ -387,8 +387,12 @@ class RobustnessTests(ServerTestBase):
             text=True,
             timeout=10,
         )
+        output = ((proc.stdout or "") + (proc.stderr or "")).strip()
         self.assertNotEqual(proc.returncode, 0)
-        self.assertTrue("端口" in proc.stderr or "启动失败" in proc.stderr, proc.stderr)
+        self.assertTrue(
+            "端口" in output or "启动失败" in output,
+            f"returncode={proc.returncode} output={output!r}",
+        )
 
     def test_concurrent_broadcast_no_loss(self) -> None:
         client_count, per_client = 5, 20
