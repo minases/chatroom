@@ -21,7 +21,8 @@
 - GUI 端到端 7/7：内嵌服务端启动、注册、登录、发消息、改昵称、建房、房间列表刷新。
 - 界面截图：`docs/assets/gui-start.png`、`docs/assets/gui-chat.png`（offscreen 渲染）。
 - 仓库已推送到 <https://github.com/minases/chatroom>（私有）。
-- 2026-11-30 GitHub Actions 构建成功（run 46442655568，2 分 32 秒）：ChatRoom.exe 40.5 MB（PE32+ x86-64），ZIP 38 MB，SHA256 已记录。
+- 2026-11-30 GitHub Actions 构建成功（run 46446318224）：ChatRoom.exe 40.5 MB（PE32+ x86-64），ZIP 38 MB。
+- 2026-11-30 发布 v1.0.0：<https://github.com/minases/chatroom/releases/tag/v1.0.0>，附件 ZIP 与 SHA256SUMS。
 
 ## 当前实际状态
 

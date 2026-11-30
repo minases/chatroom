@@ -63,4 +63,4 @@ ChatRoom-Windows-x64/
 7. SHA-256 清单已生成并复核。
 8. 未见明显杀毒误报，或已明确记录警告和处理说明。
 
-已生成（2026-11-30，run 46442655568）：`ChatRoom.exe` 40.5 MB（PE32+ x86-64 GUI）、`ChatRoom-Windows-x64.zip` 38 MB、`SHA256SUMS.txt`；EXE 的 SHA256 为 `d607c464901e051513239ad4b88c82e90ff7ce7b622f94aaee99024d2657a9ce`。Windows 实机与局域网验收仍未执行。
+已发布 v1.0.0（2026-11-30，<https://github.com/minases/chatroom/releases/tag/v1.0.0>）：附件为 `ChatRoom-Windows-x64.zip` 与 `SHA256SUMS.txt`。已生成（run 46446318224）：`ChatRoom.exe` 40.5 MB（PE32+ x86-64 GUI）、`ChatRoom-Windows-x64.zip` 38 MB、`SHA256SUMS.txt`；EXE 的 SHA256 为 `d607c464901e051513239ad4b88c82e90ff7ce7b622f94aaee99024d2657a9ce`。Windows 实机与局域网验收仍未执行。

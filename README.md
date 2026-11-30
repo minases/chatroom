@@ -4,6 +4,10 @@
 
 产品范围以 [DECISIONS](docs/context/DECISIONS.md) 为准，开发计划以 [PLAN](docs/context/PLAN.md) 为准。
 
+## 下载
+
+Windows x64 运行包：[Releases · v1.0.0](https://github.com/minases/chatroom/releases/latest)，包含 `ChatRoom-Windows-x64.zip` 与 `SHA256SUMS.txt`。
+
 ## 当前状态
 
 终端版与桌面 UI 源码均已完成：118 个自动化测试于 2026-11-30 通过，桌面 UI 通过 offscreen 冒烟与端到端验证（内嵌服务端、注册登录、消息、昵称、房间）。Windows EXE、运行包和局域网实机联机**尚未验证**。详细状态见 [NOW](docs/context/NOW.md)。
