@@ -1,7 +1,7 @@
 # 开发计划
 
 > 制定日期：2026-11-25  
-> 状态：M0–M10 全部完成；M11 桌面 UI 与 Windows 单 EXE 分发待实施
+> 状态：M0–M10 完成；M11 进行中（技术方案已冻结，GUI 与打包流水线实现中）
 > 本文件是开发计划的唯一权威来源；产品范围以 [DECISIONS](DECISIONS.md) 为准，当前进展以 [NOW](NOW.md) 为准。
 
 ## 1. 完成定义
@@ -168,9 +168,8 @@
 
 ### M11.1 冻结 UI 技术方案
 
-- 比较 Tkinter、PySide6 等方案，确认单 EXE 体积、启动时间、线程模型、高 DPI 和中文字体表现。
-- 确认单 EXE 启动页的服务端/客户端角色选择流程。
-- 确认数据目录位置、窗口关闭语义、主题和最小窗口尺寸。
+- 已确认（2026-11-30）：GUI 框架 PySide6（D-020）；单 EXE 启动页双模式、数据目录为 EXE 同级 `data/`（D-021）；GitHub Actions `windows-latest` 构建（D-022）。
+- 待实现时确认：窗口关闭语义、主题配色与图标、最小窗口尺寸、PySide6 锁定版本。
 - 更新 [DECISIONS](DECISIONS.md) 与 [UI](UI.md)，不把建议写成实现完成。
 
 ### M11.2 实现桌面 UI
@@ -188,14 +187,20 @@
 - 从任意工作目录启动时仍能找到持久数据，不写入 PyInstaller 临时目录。
 - 空数据库首次启动自动建表，不预置账号。
 
-### M11.4 Windows 单 EXE 构建
+### M11.4 Windows 单 EXE 构建（GitHub Actions）
 
-- 在用户的 Windows x64 电脑安装固定版本 Python 与打包工具。
-- 先跑完整源码测试，再生成单个 GUI EXE。
-- 生成运行包说明和 SHA-256 清单。
-- 源码包与运行包分别生成，运行包不包含源码。
+- 新增 `.github/workflows/build-windows.yml`：在 `windows-latest` 上安装 Python 3.12、PySide6 与 PyInstaller。
+- 先运行全量源码测试，再用 `packaging/build.spec` 生成 `--onefile --windowed` 的 `ChatRoom.exe`。
+- 把 `schema.sql`、UI 资源打进包；数据目录在运行时定位到 EXE 同级 `data/`。
+- 生成 `README-Windows.txt` 与 `SHA256SUMS.txt`，上传为 workflow artifact；源码包与运行包分离。
 
-### M11.5 空环境与联机验收
+### M11.5 推送与产物核验
+
+- 推送仓库并触发 workflow，检查构建日志与测试结果。
+- 检查 artifact 结构：EXE、README、哈希清单，确认不含源码与开发文档。
+- 记录构建环境（Windows 版本、Python、PySide6、PyInstaller 版本）。
+
+### M11.6 Windows 实机验收
 
 - 在未安装 Python 的 Windows x64 环境启动单 EXE。
 - 完成注册、登录、群聊、私聊、多房间、文件、退出和重启持久化。

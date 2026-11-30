@@ -6,3 +6,6 @@ chatroom.db-shm
 data/
 .DS_Store
 *.log
+.venv-gui/
+build/
+dist/
