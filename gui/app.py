@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (  # noqa: E402
     QStackedWidget,
 )
 
+from runtime_env import configure_stdio  # noqa: E402
 from .backend import ChatBackend  # noqa: E402
 from .downloads import DownloadManager  # noqa: E402
 from .login_view import LoginView  # noqa: E402
@@ -224,6 +225,7 @@ class AppController:
 
 
 def main() -> int:
+    configure_stdio()
     ensure_data_layout()
     app = QApplication(sys.argv)
     app.setApplicationName("ChatRoom")

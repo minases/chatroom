@@ -19,6 +19,7 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from runtime_env import configure_stdio
 from protocol import (
     FILE_CHUNK_BYTES,
     MAX_FILE_BYTES,
@@ -673,6 +674,7 @@ def authenticate(
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    configure_stdio()
     args = build_parser().parse_args(argv)
     if not 1 <= args.port <= 65535:
         print(f"端口非法: {args.port}", file=sys.stderr)

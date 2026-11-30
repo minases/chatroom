@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import socket
 import subprocess
@@ -42,13 +43,18 @@ class ServerProcess:
         ]
         if extra_args:
             command.extend(extra_args)
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "utf-8"
         self.proc = subprocess.Popen(
             command,
             cwd=str(ROOT),
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             bufsize=1,
+            env=env,
         )
         line = self.proc.stdout.readline() if self.proc.stdout else ""
         match = re.search(r":(\d+)\s*$", line.strip())
@@ -425,6 +431,8 @@ class RobustnessTests(ServerTestBase):
 class CliProcessTests(ServerTestBase):
     def test_cli_roundtrip(self) -> None:
         username = self.unique("cli")
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "utf-8"
         proc = subprocess.Popen(
             [
                 sys.executable,
@@ -444,7 +452,10 @@ class CliProcessTests(ServerTestBase):
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             bufsize=1,
+            env=env,
         )
         self.addCleanup(self._terminate, proc)
         proc.stdin.write("你好终端\n")  # type: ignore[union-attr]

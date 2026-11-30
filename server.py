@@ -47,6 +47,7 @@ from protocol import (
     make_error,
     make_frame,
 )
+from runtime_env import configure_stdio
 from storage import Storage, StorageError, utc_now
 
 log = logging.getLogger("chatroom.server")
@@ -1082,6 +1083,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    configure_stdio()
     args = build_parser().parse_args(argv)
     if not 0 <= args.port <= 65535:
         print(f"端口非法: {args.port}", file=sys.stderr)
