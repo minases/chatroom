@@ -15,6 +15,7 @@ import hmac
 import json
 import logging
 import socket
+import sqlite3
 import sys
 import threading
 import time
@@ -479,13 +480,17 @@ class ChatServer:
                     self.storage.leave_room(room_id, session.user_id)  # type: ignore[arg-type]
                 except StorageError:
                     log.debug("清理时离开房间失败 room=%s", room_name)
-                self._system_event(
-                    room_id,
-                    room_name,
-                    f"{session.nickname} 离开了聊天室",
-                    session.user_id,
-                    exclude=session,
-                )
+                if not self._stop.is_set():
+                    self._system_event(
+                        room_id,
+                        room_name,
+                        f"{session.nickname} 离开了聊天室",
+                        session.user_id,
+                        exclude=session,
+                    )
+        except sqlite3.Error:
+            # 服务端关闭期间数据库可能已关闭，忽略清理阶段的写入失败。
+            log.debug("清理时数据库不可写: %s", session.label())
         finally:
             self.registry.remove(session)
             session.close()
