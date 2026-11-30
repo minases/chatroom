@@ -5,7 +5,7 @@
 
 ## 当前目标
 
-第一阶段终端聊天室 v2 已完成。第二阶段 Windows 桌面 UI 的**源码实现已完成**，通过 offscreen 冒烟与端到端验证；GitHub Actions 构建流水线已配置但尚未推送（当前 token 缺少 `workflow` scope），Windows EXE 与实机验收待完成。
+第一阶段终端聊天室 v2 与第二阶段桌面 UI 已完成。Windows x64 单文件 EXE 已由 GitHub Actions 构建成功（2026-11-30），产物已核验；剩余 Windows 实机与局域网验收。
 
 ## 已完成
 
@@ -21,6 +21,7 @@
 - GUI 端到端 7/7：内嵌服务端启动、注册、登录、发消息、改昵称、建房、房间列表刷新。
 - 界面截图：`docs/assets/gui-start.png`、`docs/assets/gui-chat.png`（offscreen 渲染）。
 - 仓库已推送到 <https://github.com/minases/chatroom>（私有）。
+- 2026-11-30 GitHub Actions 构建成功（run 46442655568，2 分 32 秒）：ChatRoom.exe 40.5 MB（PE32+ x86-64），ZIP 38 MB，SHA256 已记录。
 
 ## 当前实际状态
 
@@ -34,9 +35,9 @@
 | 测试 | 已测试通过 | 118 项，2026-11-30 |
 | 界面截图 | 已生成 | `docs/assets/`，offscreen 渲染，非 Windows 实机 |
 | GitHub 仓库 | 已推送 | `main` 最新提交包含 GUI 与打包配置 |
-| GitHub Actions | 配置已写、未推送 | token 缺 `workflow` scope，推送被 GitHub 拒绝 |
-| Windows EXE | 未构建 | 需要 Actions 运行或 Windows 本机构建 |
-| Windows 运行包 | 未生成 | 没有 ZIP 或 SHA-256 清单 |
+| GitHub Actions | 已运行成功 | run 46442655568，2m32s |
+| Windows EXE | 已构建 | artifact 内 PE32+ x86-64，40.5 MB |
+| Windows 运行包 | 已生成 | `ChatRoom-Windows-x64.zip`，含 EXE、README、SHA256SUMS |
 | Windows 实机验收 | 未执行 | 需要用户的 Windows 电脑 |
 | 局域网联机 | 未执行 | 无第二台设备 |
 
@@ -52,14 +53,13 @@
 
 ## 阻塞
 
-- 推送 `.github/workflows/build-windows.yml` 需要用户的 GitHub 授权（`workflow` scope）。
-- Windows EXE 构建与实机验收依赖 Actions 运行或用户的 Windows 电脑。
+- Windows 实机与局域网验收需要用户的 Windows 电脑；当前无第二台设备。
 
 ## 下一步
 
-1. 用户执行 `gh auth refresh -s workflow`（或提供带 workflow 权限的 PAT）。
-2. 推送 workflow 并触发构建，核验 artifact 与 SHA256。
-3. 在 Windows x64 上做空环境、业务流程与局域网验收，结果回写 [RUNBOOK](RUNBOOK.md)。
+1. 下载 artifact 并在 Windows x64 上做空环境启动与完整业务流程验收。
+2. 两台 Windows 设备做局域网聊天与文件传输验收。
+3. 把结果回写 [RUNBOOK](RUNBOOK.md)；确认前不标记“可交付”。
 
 ## 证据入口
 

@@ -12,7 +12,8 @@
 | 服务端启动（回环） | `python3 server.py --port 0` | 2026-11-25 | 成功，打印实际端口 |
 | 服务端启动（局域网绑定） | `python3 server.py --host 0.0.0.0 --port 0` | 2026-11-25 | 成功，打印检测到的局域网地址 |
 | 本机验收脚本 | 见“本机验收记录” | 2026-11-25 | 8/8 通过 |
-| Windows 构建工具核查 | 检查当前 Python 是否有 PyInstaller；检查 Wine/PowerShell | 2026-11-30 | PyInstaller 未安装，未发现 Wine/PowerShell；Docker 命令存在 |
+| Windows 构建工具核查 | 检查当前 Python 是否有 PyInstaller；检查 Wine/PowerShell | 2026-11-30 | 本机未安装 PyInstaller；改由 GitHub Actions 构建 |
+| GitHub Actions 构建 | `gh run watch 46442655568` | 2026-11-30 | 成功，2m32s；产物 38 MB，EXE 40.5 MB，SHA256 `d607c464...a9ce` |
 
 ## 当前可用操作
 
@@ -185,15 +186,14 @@ powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1
 
 ## Windows 桌面 UI 与单 EXE 构建验收（部分待执行）
 
-已完成：`gui/` 源码、`packaging/build.spec`、`build_windows.ps1`、`README-Windows.txt`、`.github/workflows/build-windows.yml`、界面截图。
+已完成：`gui/` 源码、`packaging/build.spec`、`build_windows.ps1`、`README-Windows.txt`、`.github/workflows/build-windows.yml`、界面截图；workflow 已推送并构建成功（run 46442655568），ZIP 内含 EXE、README 与 SHA256SUMS，EXE 已验证为 PE32+ x86-64 且哈希一致。
 
 未执行：
 
-1. 推送 workflow（token 缺 `workflow` scope）。
-2. 运行 Actions 构建。
-3. 在 Windows x64 上启动单 EXE、跑完整业务、验证局域网。
-4. 生成 ZIP 与 SHA-256 并复核。
-5. 记录 SmartScreen/Defender 实际行为。
+1. 在 Windows x64 上启动单 EXE、跑完整业务。
+2. 两台设备局域网聊天与文件传输验收。
+3. 记录 SmartScreen/Defender 实际行为。
+4. 用户验收与发布授权。
 
 后续操作必须按以下顺序记录证据：
 

@@ -1,7 +1,7 @@
 # 开发计划
 
 > 制定日期：2026-11-25  
-> 状态：M0–M10 完成；M11 进行中（技术方案已冻结，GUI 与打包流水线实现中）
+> 状态：M0–M10 完成；M11 进行中（UI 与单 EXE 已构建，待 Windows 实机验收）
 > 本文件是开发计划的唯一权威来源；产品范围以 [DECISIONS](DECISIONS.md) 为准，当前进展以 [NOW](NOW.md) 为准。
 
 ## 1. 完成定义
@@ -187,14 +187,14 @@
 - 从任意工作目录启动时仍能找到持久数据，不写入 PyInstaller 临时目录。
 - 空数据库首次启动自动建表，不预置账号。
 
-### M11.4 Windows 单 EXE 构建（GitHub Actions，已配置待运行）
+### M11.4 Windows 单 EXE 构建（已完成，run 46442655568）
 
 - 新增 `.github/workflows/build-windows.yml`：在 `windows-latest` 上安装 Python 3.12、PySide6 与 PyInstaller。
 - 先运行全量源码测试，再用 `packaging/build.spec` 生成 `--onefile --windowed` 的 `ChatRoom.exe`。
 - 把 `schema.sql`、UI 资源打进包；数据目录在运行时定位到 EXE 同级 `data/`。
 - 生成 `README-Windows.txt` 与 `SHA256SUMS.txt`，上传为 workflow artifact；源码包与运行包分离。
 
-### M11.5 推送与产物核验（workflow 待授权推送）
+### M11.5 推送与产物核验（已完成）
 
 - 推送仓库并触发 workflow，检查构建日志与测试结果。
 - 检查 artifact 结构：EXE、README、哈希清单，确认不含源码与开发文档。

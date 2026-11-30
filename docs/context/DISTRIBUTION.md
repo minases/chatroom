@@ -2,7 +2,7 @@
 
 > 核验日期：2026-11-30
 >
-> 状态：交付要求已确认，构建配置与流水线已写好；Actions 尚未运行，EXE 与 ZIP 未生成。
+> 状态：Actions 已构建成功，EXE 与 ZIP 已生成并通过格式/哈希核验；Windows 实机验收未执行。
 >
 > 本文件是 Windows 运行包结构和发布要求的权威来源；总体决定见 [DECISIONS](DECISIONS.md) D-018，当前进展见 [NOW](NOW.md)，操作记录见 [RUNBOOK](RUNBOOK.md)。
 
@@ -63,4 +63,4 @@ ChatRoom-Windows-x64/
 7. SHA-256 清单已生成并复核。
 8. 未见明显杀毒误报，或已明确记录警告和处理说明。
 
-当前没有 EXE、ZIP、SHA-256 清单或 Windows 构建结果。
+已生成（2026-11-30，run 46442655568）：`ChatRoom.exe` 40.5 MB（PE32+ x86-64 GUI）、`ChatRoom-Windows-x64.zip` 38 MB、`SHA256SUMS.txt`；EXE 的 SHA256 为 `d607c464901e051513239ad4b88c82e90ff7ce7b622f94aaee99024d2657a9ce`。Windows 实机与局域网验收仍未执行。

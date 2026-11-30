@@ -132,10 +132,10 @@
 ## R-17 当前主机不能原生构建 Windows EXE
 
 - 严重度：高
-- 状态：待接入用户 Windows 电脑
-- 证据：当前构建主机为 macOS ARM64；PyInstaller 官方说明它不能跨平台生成 Windows 程序；用户已指定其 Windows x64 电脑作为构建和验收设备，但尚未接入。
-- 影响：在 Windows 电脑可用前，不能产出可信的单 EXE。
-- 保护措施：获取 Windows 构建环境后记录版本，在源码测试通过后再构建；不以 macOS 产物冒充 Windows 产物。
+- 状态：已缓解
+- 证据：已改用 GitHub Actions `windows-latest` 构建（run 46442655568），产物为 PE32+ x86-64 GUI 程序。
+- 影响：本地 macOS 仍不能直接构建 Windows EXE，日常需推送触发 Actions。
+- 保护措施：构建统一走 Actions；保留 `build_windows.ps1` 作为 Windows 本地备选；不以 macOS 产物冒充 Windows 产物。
 
 ## R-18 单文件模式的数据路径风险
 

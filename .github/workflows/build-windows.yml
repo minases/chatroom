@@ -3,6 +3,13 @@ name: build-windows
 on:
   push:
     branches: [main]
+    paths:
+      - "gui/**"
+      - "*.py"
+      - "schema.sql"
+      - "packaging/**"
+      - "tests/**"
+      - ".github/workflows/build-windows.yml"
   workflow_dispatch:
 
 jobs:
