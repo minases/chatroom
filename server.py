@@ -308,7 +308,12 @@ class ChatServer:
     # ------------------------------------------------------------------ 启动
     def serve_forever(self) -> None:
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if sys.platform == "win32":
+            # Windows 的 SO_REUSEADDR 允许重复绑定同一端口，必须用独占模式
+            # 才能让“端口已被占用”如实报错。
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind((self.host, self.port))
         sock.listen(64)
         sock.settimeout(1.0)
