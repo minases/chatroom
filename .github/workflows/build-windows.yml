@@ -1,0 +1,54 @@
+name: build-windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install PySide6-Essentials pyinstaller
+
+      - name: 运行全量源码测试
+        run: python -m unittest discover -s tests -v
+
+      - name: 构建单文件 EXE
+        run: pyinstaller packaging/build.spec --noconfirm --clean
+
+      - name: 组装运行包并生成校验清单
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-package | Out-Null
+          Copy-Item dist/ChatRoom.exe dist-package/
+          Copy-Item packaging/README-Windows.txt dist-package/
+          $hash = (Get-FileHash dist-package/ChatRoom.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  ChatRoom.exe" | Set-Content -Encoding ascii dist-package/SHA256SUMS.txt
+          Compress-Archive -Path dist-package/* -DestinationPath ChatRoom-Windows-x64.zip
+          Get-Content dist-package/SHA256SUMS.txt
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChatRoom-Windows-x64
+          path: |
+            ChatRoom-Windows-x64.zip
+            dist-package/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: 记录构建环境
+        run: |
+          python -c "import PySide6, PyInstaller; print('PySide6', PySide6.__version__); print('PyInstaller', PyInstaller.__version__)"
