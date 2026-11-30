@@ -6,13 +6,19 @@
 - 持久数据不进入包内，由 gui.paths.data_dir() 定位到 EXE 同级 data/。
 """
 
+from pathlib import Path
+
 from PyInstaller.utils.hooks import collect_data_files
 
+# spec 由 PyInstaller 执行，当前工作目录不一定是项目根；
+# SPECPATH 指向本文件所在目录（packaging/），其父目录即项目根。
+ROOT = Path(SPECPATH).resolve().parent
+
 a = Analysis(
-    ["gui/app.py"],
-    pathex=["."],
+    [str(ROOT / "gui" / "app.py")],
+    pathex=[str(ROOT)],
     binaries=[],
-    datas=[("schema.sql", ".")],
+    datas=[(str(ROOT / "schema.sql"), ".")],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
