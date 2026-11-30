@@ -1,6 +1,6 @@
 # 项目索引
 
-项目定位：一个以 Python 和终端命令行实现的多聊天室 TCP 聊天室演示工程。当前处于初步开发阶段（M0 完成，见 [PLAN](docs/context/PLAN.md)）。
+项目定位：一个以 Python 实现的多聊天室 TCP 聊天室。现有终端版本已完成，后续计划增加类似 QQ 的 Windows 桌面 UI，并交付单 EXE、独立数据的 x64 便携运行包。
 
 索引是条件路由，不是必读清单。先按任务选择入口，再定位具体章节。
 
@@ -14,6 +14,8 @@
 | 实现或修改协议帧 | [protocol](docs/protocol.md) | 已确认帧字段、错误码与分帧规则 |
 | 修改表结构或查询 | [data-model](docs/data-model.md) → [schema.sql](schema.sql) | 已确认表、约束与迁移关系 |
 | 修改入口、代码或配置 | [MAP](docs/context/MAP.md) → 目标文件 | 已确认实际文件和依赖关系 |
+| 实现桌面 UI 或调整交互 | [UI 约定](docs/context/UI.md) | 已确认界面职责、业务映射和验收边界 |
+| 制作单 EXE、源码包或运行包 | [分发约定](docs/context/DISTRIBUTION.md) → [RUNBOOK](docs/context/RUNBOOK.md) | 已确认产物结构、构建前置和验证缺口 |
 | 运行、测试、联机演示 | [RUNBOOK](docs/context/RUNBOOK.md) | 已确认前置条件和验证方式 |
 | 跑测试或本机演示 | [scripts/run_tests.sh](scripts/run_tests.sh)、[scripts/demo_local.sh](scripts/demo_local.sh) | 已确认命令与预期输出 |
 | 分析失败、并发或安全风险 | [RISKS](docs/context/RISKS.md) | 已找到有证据的风险或明确标记“待核实” |
@@ -35,12 +37,15 @@
 | 有证据的操作和验证步骤 | [docs/context/RUNBOOK.md](docs/context/RUNBOOK.md) |
 | 已确认决定 | [docs/context/DECISIONS.md](docs/context/DECISIONS.md) |
 | 风险、问题和验证缺口 | [docs/context/RISKS.md](docs/context/RISKS.md) |
+| Windows 桌面 UI 约定 | [docs/context/UI.md](docs/context/UI.md) |
+| Windows 单 EXE 与运行包约定 | [docs/context/DISTRIBUTION.md](docs/context/DISTRIBUTION.md) |
 | 通信协议规范 | [docs/protocol.md](docs/protocol.md) |
 | 数据模型与表结构说明 | [docs/data-model.md](docs/data-model.md) |
 | 建表 DDL | [schema.sql](schema.sql) |
 | 测试入口 | [tests/](tests/)、[scripts/run_tests.sh](scripts/run_tests.sh) |
 | 本机演示脚本 | [scripts/demo_local.sh](scripts/demo_local.sh) |
 | 技术调研与路线比较 | [docs/chatroom-feasibility-report.md](docs/chatroom-feasibility-report.md) |
+| Windows 分发研究背景 | [docs/chatroom-feasibility-report.md](docs/chatroom-feasibility-report.md) §13 |
 | 历史归档索引 | [history/README.md](history/README.md) |
 | 课程报告（提交用） | [REPORT.md](REPORT.md)、[REPORT.docx](REPORT.docx) |
 

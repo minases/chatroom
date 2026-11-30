@@ -1,12 +1,14 @@
 # Python 多房间聊天室
 
-一个用于网络编程演示的多房间终端聊天室，使用 Python 标准库实现 TCP 长连接、账号登录、房间群聊、私聊、SQLite 持久化与 `/quit` 正常退出。
+一个用于网络编程演示的多房间聊天室，使用 Python 实现 TCP 长连接、账号登录、房间群聊、私聊、SQLite 持久化与正常退出。当前可运行版本是终端客户端，后续计划增加类似 QQ 的 Windows 桌面 UI 和单 EXE 便携运行包。
 
 产品范围以 [DECISIONS](docs/context/DECISIONS.md) 为准，开发计划以 [PLAN](docs/context/PLAN.md) 为准。
 
 ## 当前状态
 
-初步开发与拓展开发均已完成：113 个自动化测试通过，本机验收覆盖聊天、昵称、房间、文件传输（2026-11-25）。局域网跨机联机**尚未验证**。详细状态见 [NOW](docs/context/NOW.md)。
+初步开发与拓展开发均已完成：113 个自动化测试于 2026-11-30 重跑通过，本机验收覆盖聊天、昵称、房间、文件传输。局域网跨机联机**尚未验证**。详细状态见 [NOW](docs/context/NOW.md)。
+
+Windows 桌面 UI、单 EXE 与便携 ZIP 尚未实现，当前没有已构建的 EXE。界面约定见 [UI](docs/context/UI.md)，交付要求见 [DISTRIBUTION](docs/context/DISTRIBUTION.md)。
 
 ## 快速开始
 
@@ -61,6 +63,8 @@ bash scripts/run_tests.sh
 - [协议规范](docs/protocol.md)：帧格式、错误码与分帧规则。
 - [数据模型](docs/data-model.md)：表结构、约束与生命周期。
 - [项目关系图](docs/context/MAP.md)：目录、运行时与配置关系。
+- [桌面 UI 约定](docs/context/UI.md)：界面结构、交互映射和验收基线。
+- [Windows 分发约定](docs/context/DISTRIBUTION.md)：单 EXE、独立数据、源码与运行包分离。
 - [运行手册](docs/context/RUNBOOK.md)：已验证命令与待执行验证。
 - [已确认决定](docs/context/DECISIONS.md)：范围与方案依据。
 - [风险清单](docs/context/RISKS.md)：阻碍、风险和验证缺口。

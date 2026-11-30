@@ -25,7 +25,9 @@
 │       ├── MAP.md
 │       ├── RUNBOOK.md
 │       ├── DECISIONS.md
-│       └── RISKS.md
+│       ├── RISKS.md
+│       ├── UI.md
+│       └── DISTRIBUTION.md
 ├── history/
 │   └── README.md
 ├── scripts/
@@ -64,6 +66,8 @@
 | `docs/context/RUNBOOK.md` | 操作命令、前置条件和实测记录 |
 | `docs/context/DECISIONS.md` | 已确认决定、理由、范围和来源 |
 | `docs/context/RISKS.md` | 风险、问题和验证缺口 |
+| `docs/context/UI.md` | 桌面 UI 信息架构、交互映射和验收基线 |
+| `docs/context/DISTRIBUTION.md` | 单 EXE、独立数据、源码/运行包分离和发布验收 |
 | `tests/test_protocol.py` | 协议单元测试（35 个） |
 | `tests/test_storage.py` | 存储单元测试（39 个） |
 | `tests/test_integration.py` | 真实服务端集成测试（21 个） |
@@ -84,8 +88,10 @@
 | 文件存储 | 默认 `data/uploads/`，`--upload-dir` 可覆盖 |
 | 测试 | `tests/`，`bash scripts/run_tests.sh` |
 | 配置 | 无独立配置文件，全部通过命令行参数 |
-| 依赖清单 | 无第三方依赖，仅 Python 标准库 |
-| 构建/部署配置 | 无；直接以源码运行 |
+| 依赖清单 | 当前终端版 v2 仅使用 Python 标准库；GUI 与打包依赖待选型后补充 |
+| 构建/部署配置 | 无；直接以源码运行。Windows 打包配置属于待确认的 M11 |
+| 桌面 UI 入口 | 未实现；路径待确认 |
+| Windows 单 EXE | 未实现；目标仅支持 x64 |
 
 ## 运行时关系
 
@@ -105,6 +111,24 @@
 - 单账号单会话；房间成员关系只代表在线状态，服务端启动时清空。
 - 服务端为单进程多线程；无容器、无反向代理、无远程部署。
 - 局域网地址由 UDP 路由探测得到，可能命中虚拟网卡；演示前需用 `ifconfig` 核实真实 IP。
+
+## Windows 分发工具关系
+
+> 核验日期：2026-11-30；范围：当前执行主机与计划构建路线。
+
+| 对象 | 当前状态 |
+|---|---|
+| 当前构建主机 | macOS ARM64 |
+| PyInstaller | 当前 Python 环境未安装 |
+| Windows 构建机 | 用户的 Windows x64 电脑；具体版本和接入方式待核实 |
+| Wine / PowerShell / `pwsh` | 当前主机未发现 |
+| Docker 命令 | 存在，但未用于构建，也未验证 Windows 镜像或 Wine 路线 |
+| `ChatRoom.exe` | 不存在 |
+| Windows 便携 ZIP | 不存在 |
+| 启动脚本 | 尚未创建 |
+| SHA-256 清单 | 尚未创建 |
+
+用户已确认通过一个 EXE 启动所有应用功能，因此普通双 EXE/目录形态不再符合交付目标。具体单入口实现仍待冻结；数据目录、UI 资源和持久文件的路径关系以 [DISTRIBUTION](DISTRIBUTION.md) 为准，界面结构以 [UI](UI.md) 为准。
 
 ## 更新条件
 

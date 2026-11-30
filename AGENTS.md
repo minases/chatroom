@@ -55,6 +55,8 @@
 | 实现或修改协议 | [docs/protocol.md](docs/protocol.md) |
 | 修改表结构或查询 | [docs/data-model.md](docs/data-model.md) → [schema.sql](schema.sql) |
 | 确认已定范围 | [docs/context/DECISIONS.md](docs/context/DECISIONS.md) |
+| 实现或修改桌面 UI | [docs/context/UI.md](docs/context/UI.md) |
+| 打包 Windows 单 EXE 或制作运行包 | [docs/context/DISTRIBUTION.md](docs/context/DISTRIBUTION.md) |
 | 定位代码或文档 | [PROJECT_INDEX.md](PROJECT_INDEX.md) |
 | 了解目录、运行时和环境关系 | [docs/context/MAP.md](docs/context/MAP.md) |
 | 运行、测试或联机演示 | [docs/context/RUNBOOK.md](docs/context/RUNBOOK.md) |
