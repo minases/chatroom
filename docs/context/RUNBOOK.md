@@ -8,7 +8,7 @@
 |---|---|---|---|
 | Python 版本 | `python3 --version` | 2026-11-25 | 3.14.6 |
 | 回环临时绑定 | 标准库 socket 绑定 `127.0.0.1:0` 并完成中文往返 | 2026-11-25 | 成功 |
-| 全量测试 | `python3 -m unittest discover -s tests` | 2026-11-30 | 113 个测试通过，约 11.0 秒 |
+| 全量测试 | `python3 -m unittest discover -s tests` | 2026-11-30 | 118 个测试通过（含 5 个 GUI 冒烟），约 12.3 秒 |
 | 服务端启动（回环） | `python3 server.py --port 0` | 2026-11-25 | 成功，打印实际端口 |
 | 服务端启动（局域网绑定） | `python3 server.py --host 0.0.0.0 --port 0` | 2026-11-25 | 成功，打印检测到的局域网地址 |
 | 本机验收脚本 | 见“本机验收记录” | 2026-11-25 | 8/8 通过 |
@@ -24,7 +24,7 @@
 bash scripts/run_tests.sh
 ```
 
-最近一次结果（2026-11-30）：113 个测试全部通过；其中集成测试会启动真实服务端子进程并占用临时端口。
+最近一次结果（2026-11-30）：118 个测试全部通过（协议 35、存储 39、集成 21、拓展 18、GUI 冒烟 5）；其中集成测试会启动真实服务端子进程并占用临时端口。
 
 ### 启动服务端
 
@@ -75,6 +75,35 @@ bash scripts/demo_local.sh 9000
 ```
 
 服务端默认把文件写入 `data/uploads/`，可用 `--upload-dir` 覆盖；数据库只存元数据与 sha256。下载完成后客户端会重新校验 sha256，不一致不会保存。只有当前房间成员可以上传和下载。
+
+### 运行桌面 UI（源码模式）
+
+前置条件：Python 3.10+，安装 PySide6：
+
+```bash
+python -m venv .venv-gui
+.venv-gui/bin/pip install PySide6-Essentials   # Windows 使用 .venv-gui\Scripts\pip
+.venv-gui/bin/python -m gui.app
+```
+
+启动页提供“启动本机服务端”（默认监听 0.0.0.0:9000）和“连接已有服务端”。数据写入项目根 `data/`。macOS 上可用 `QT_QPA_PLATFORM=offscreen` 做无显示器冒烟。
+
+### 触发 Windows 构建（GitHub Actions）
+
+前置条件：仓库已推送，且 token 具备 `workflow` scope。
+
+```bash
+gh workflow run build-windows.yml --repo minases/chatroom
+gh run watch --repo minases/chatroom
+```
+
+也可直接向 `main` 推送触发。产物为 artifact `ChatRoom-Windows-x64`，包含 ZIP、EXE 与 `SHA256SUMS.txt`。
+
+Windows 本地备选构建：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1
+```
 
 ## 本机验收记录
 
@@ -139,19 +168,41 @@ bash scripts/demo_local.sh 9000
 11. 同一 EXE 的服务端模式与客户端模式切换。
 12. 单 EXE 未签名时的 SmartScreen/Defender 行为。
 
-## Windows 桌面 UI 与单 EXE 构建验收（未执行）
+## 桌面 UI 本机验证记录（2026-11-30，macOS offscreen）
 
-当前只完成 UI、分发要求和可行性文档，未创建 GUI 代码，未安装 PyInstaller，未生成 EXE，未创建发布 ZIP。
+| 验收项 | 结果 | 证据 |
+|---|---|---|
+| GUI 模块可导入、主题应用、路径定位 | 通过 | `tests/test_gui_smoke.py` 5 项 |
+| 启动页两模式、端口默认值 | 通过 | `test_start_view` |
+| 聊天主界面渲染与截图 | 通过 | `test_chat_window_renders_and_screenshot`，输出 `docs/assets/gui-chat.png` |
+| 私聊窗口消息渲染 | 通过 | `test_private_dialog_message` |
+| 内嵌服务端启动并进入登录页 | 通过 | GUI 端到端脚本 7/7 |
+| 注册、登录、进入主界面 | 通过 | 同上 |
+| 发送中文消息并显示 | 通过 | 同上 |
+| 修改昵称、创建房间、房间列表刷新 | 通过 | 同上 |
 
-后续冻结 UI 框架和单 EXE 启动方式后，操作必须按以下顺序记录证据：
+以上均为源码 + offscreen 渲染结果，**不等于 Windows 实机、EXE 或用户验收**。
 
-1. 在用户的 Windows x64 电脑运行现有源码测试，确认基线全部通过。
-2. 安装固定版本 GUI 依赖、PyInstaller，并记录 Python、Windows 和架构版本。
-3. 先在源码模式验证桌面 UI 的完整业务和线程安全。
-4. 把 `schema.sql`、UI 资源和持久数据路径适配到单 EXE。
-5. 生成单个可启动 EXE，并在未安装 Python 的干净环境测试。
-6. 验证启动页的服务端模式、客户端模式和局域网连接。
-7. 生成源码包、运行包与 SHA-256 清单，确认运行包不含源码。
+## Windows 桌面 UI 与单 EXE 构建验收（部分待执行）
+
+已完成：`gui/` 源码、`packaging/build.spec`、`build_windows.ps1`、`README-Windows.txt`、`.github/workflows/build-windows.yml`、界面截图。
+
+未执行：
+
+1. 推送 workflow（token 缺 `workflow` scope）。
+2. 运行 Actions 构建。
+3. 在 Windows x64 上启动单 EXE、跑完整业务、验证局域网。
+4. 生成 ZIP 与 SHA-256 并复核。
+5. 记录 SmartScreen/Defender 实际行为。
+
+后续操作必须按以下顺序记录证据：
+
+1. 在 Windows x64 运行现有源码测试，确认基线全部通过。
+2. 记录 Python、PySide6、PyInstaller 与 Windows 版本。
+3. 源码模式验证桌面 UI 完整业务与线程安全。
+4. 启动单 EXE，在未安装 Python 的干净环境测试。
+5. 验证启动页的服务端模式、客户端模式和局域网连接。
+6. 生成源码包、运行包与 SHA-256 清单，确认运行包不含源码。
 
 在上述操作实际完成前，不得把 Windows EXE 标记为已构建、已测试或可交付。
 

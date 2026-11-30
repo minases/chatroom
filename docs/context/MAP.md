@@ -15,7 +15,19 @@
 ├── server.py
 ├── client.py
 ├── schema.sql
+├── gui/
+│   ├── app.py            # 单 EXE 入口、页面切换、退出清理
+│   ├── backend.py        # 网络请求后台线程与信号
+│   ├── bridge.py         # 推送帧 -> Qt 信号
+│   ├── downloads.py      # 下载分块状态机
+│   ├── login_view.py     # 登录/注册
+│   ├── main_window.py    # 聊天主界面与私聊窗口
+│   ├── paths.py          # data/ 与资源定位
+│   ├── server_host.py    # 内嵌服务端生命周期
+│   ├── start_view.py     # 启动页双模式
+│   └── theme.py          # 配色与样式
 ├── docs/
+│   ├── assets/           # 界面截图
 │   ├── chatroom-feasibility-report.md
 │   ├── protocol.md
 │   ├── data-model.md
@@ -30,6 +42,10 @@
 │       └── DISTRIBUTION.md
 ├── history/
 │   └── README.md
+├── packaging/
+│   ├── build.spec
+│   ├── build_windows.ps1
+│   └── README-Windows.txt
 ├── scripts/
 │   ├── demo_local.sh
 │   └── run_tests.sh
@@ -38,12 +54,19 @@
 │   ├── test_protocol.py
 │   ├── test_storage.py
 │   ├── test_integration.py
-│   └── test_extended.py
+│   ├── test_extended.py
+│   └── test_gui_smoke.py
+├── .github/
+│   └── workflows/
+│       └── build-windows.yml
 └── data/                    # 运行时生成
-    └── uploads/             # 共享文件实体
+    ├── chatroom.db
+    ├── uploads/             # 共享文件实体
+    ├── downloads/           # 下载文件
+    └── logs/
 ```
 
-运行后额外生成 `chatroom.db`、`chatroom.db-wal`、`chatroom.db-shm` 与 `data/uploads/`，均被 `.gitignore` 排除。当前是 Git 仓库（`main` 分支）。
+运行后额外生成 `chatroom.db`、`chatroom.db-wal`、`chatroom.db-shm` 与 `data/` 子目录，均被 `.gitignore` 排除。当前是 Git 仓库（`main` 分支），远程为 `github.com/minases/chatroom`（私有）。
 
 ## 文件职责
 
@@ -56,6 +79,18 @@
 | `storage.py` | SQLite 访问、密码哈希、用户/房间/消息/文件元数据 |
 | `server.py` | 监听、会话、认证、广播、私聊、昵称、文件分块收发、清理、限流 |
 | `client.py` | 连接、认证、命令解析、接收线程、渲染、文件上传下载 |
+| `gui/app.py` | 桌面入口、页面切换、内嵌服务端、退出清理 |
+| `gui/backend.py` | 阻塞请求后台线程化、Qt 信号出口 |
+| `gui/bridge.py` | 网络推送帧转 Qt 信号 |
+| `gui/downloads.py` | 下载分块、sha256 校验与保存 |
+| `gui/main_window.py` | 聊天主界面、私聊窗口、文件面板 |
+| `gui/paths.py` | 源码/冻结两种模式的数据与资源定位 |
+| `gui/server_host.py` | 内嵌 ChatServer 启停 |
+| `gui/start_view.py`、`gui/login_view.py` | 启动页与认证页 |
+| `gui/theme.py` | 配色与控件样式 |
+| `packaging/build.spec` | PyInstaller 单文件构建配置 |
+| `packaging/build_windows.ps1` | Windows 本地构建备选脚本 |
+| `.github/workflows/build-windows.yml` | GitHub Actions 构建流水线 |
 | `schema.sql` | 幂等建表 DDL（版本 2：users.nickname、files 表） |
 | `docs/protocol.md` | 通信协议规范（含文件传输流程） |
 | `docs/data-model.md` | 表结构、约束、生命周期与迁移 |

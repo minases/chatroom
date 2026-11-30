@@ -2,7 +2,7 @@
 
 > 核验日期：2026-11-30
 >
-> 状态：交付要求已确认；构建和产物尚未执行。
+> 状态：交付要求已确认，构建配置与流水线已写好；Actions 尚未运行，EXE 与 ZIP 未生成。
 >
 > 本文件是 Windows 运行包结构和发布要求的权威来源；总体决定见 [DECISIONS](DECISIONS.md) D-018，当前进展见 [NOW](NOW.md)，操作记录见 [RUNBOOK](RUNBOOK.md)。
 

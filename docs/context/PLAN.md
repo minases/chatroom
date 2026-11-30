@@ -164,15 +164,15 @@
 
 目标是在不重写聊天室协议和业务核心的前提下，增加类似 QQ 的 Windows 桌面 UI，并交付仅支持 x64、无需安装 Python、通过一个 EXE 启动、运行数据独立的便携包。
 
-当前状态：用户已确认产品与交付方向，完成 [UI](UI.md)、[DISTRIBUTION](DISTRIBUTION.md) 和可行性调研；尚未创建 GUI 代码、打包配置、EXE 或发布 ZIP。
+当前状态：GUI 源码、打包配置与 Actions 流水线已完成；offscreen 冒烟 5/5、端到端 7/7。workflow 文件待推送（token 缺 `workflow` scope），Windows EXE 与实机验收未完成。
 
-### M11.1 冻结 UI 技术方案
+### M11.1 冻结 UI 技术方案（已完成）
 
 - 已确认（2026-11-30）：GUI 框架 PySide6（D-020）；单 EXE 启动页双模式、数据目录为 EXE 同级 `data/`（D-021）；GitHub Actions `windows-latest` 构建（D-022）。
 - 待实现时确认：窗口关闭语义、主题配色与图标、最小窗口尺寸、PySide6 锁定版本。
 - 更新 [DECISIONS](DECISIONS.md) 与 [UI](UI.md)，不把建议写成实现完成。
 
-### M11.2 实现桌面 UI
+### M11.2 实现桌面 UI（已完成，源码）
 
 - 新增统一 EXE 启动入口和 GUI 主界面。
 - 复用现有协议、存储、服务端和客户端网络能力，不在 UI 中复制业务逻辑。
@@ -180,27 +180,27 @@
 - 使用线程安全事件队列把网络/服务端回调送入 GUI 主线程。
 - 保留现有 CLI 作为源码调试与回归基线，除非后续决策明确移除。
 
-### M11.3 持久数据适配
+### M11.3 持久数据适配（已完成）
 
 - 数据库、WAL、上传文件和日志与 EXE 分离。
 - 定位 `schema.sql` 和 UI 资源，确保单文件运行时可读取。
 - 从任意工作目录启动时仍能找到持久数据，不写入 PyInstaller 临时目录。
 - 空数据库首次启动自动建表，不预置账号。
 
-### M11.4 Windows 单 EXE 构建（GitHub Actions）
+### M11.4 Windows 单 EXE 构建（GitHub Actions，已配置待运行）
 
 - 新增 `.github/workflows/build-windows.yml`：在 `windows-latest` 上安装 Python 3.12、PySide6 与 PyInstaller。
 - 先运行全量源码测试，再用 `packaging/build.spec` 生成 `--onefile --windowed` 的 `ChatRoom.exe`。
 - 把 `schema.sql`、UI 资源打进包；数据目录在运行时定位到 EXE 同级 `data/`。
 - 生成 `README-Windows.txt` 与 `SHA256SUMS.txt`，上传为 workflow artifact；源码包与运行包分离。
 
-### M11.5 推送与产物核验
+### M11.5 推送与产物核验（workflow 待授权推送）
 
 - 推送仓库并触发 workflow，检查构建日志与测试结果。
 - 检查 artifact 结构：EXE、README、哈希清单，确认不含源码与开发文档。
 - 记录构建环境（Windows 版本、Python、PySide6、PyInstaller 版本）。
 
-### M11.6 Windows 实机验收
+### M11.6 Windows 实机验收（待用户执行）
 
 - 在未安装 Python 的 Windows x64 环境启动单 EXE。
 - 完成注册、登录、群聊、私聊、多房间、文件、退出和重启持久化。

@@ -1,77 +1,65 @@
 # 当前状态
 
-> 核验日期：2026-11-30
-> 核验范围：现有 v2 实现、全量测试、本机运行工具、Windows 分发可行性。
+> 核验日期：2026-11-30  
+> 核验范围：终端 v2、桌面 UI 源码、offscreen 冒烟与端到端验证、Git 与 GitHub 推送状态。
 
 ## 当前目标
 
-第一阶段聊天室 v2 已完成。用户已确认增加类似 QQ 的 Windows 桌面 UI，并交付仅支持 x64 的单 EXE 便携运行包。当前 UI、分发和剩余技术选择已写入文档，等待下一步实现授权；尚未开始 UI 代码、Windows 构建或 EXE 生成。
+第一阶段终端聊天室 v2 已完成。第二阶段 Windows 桌面 UI 的**源码实现已完成**，通过 offscreen 冒烟与端到端验证；GitHub Actions 构建流水线已配置但尚未推送（当前 token 缺少 `workflow` scope），Windows EXE 与实机验收待完成。
 
 ## 已完成
 
-- 可行性调研与产品范围确认（[DECISIONS](DECISIONS.md) D-001–D-019）。
+- 可行性调研与产品范围确认（[DECISIONS](DECISIONS.md) D-001–D-022）。
 - 协议 v2、数据模型 v2、schema.sql（含 `files` 表与昵称迁移）。
-- 代码：`protocol.py`、`storage.py`、`server.py`、`client.py`。
-- M7：全站在线列表 `/users`、房间消息与文件分块独立限流。
-- M8：可改昵称（schema v2、`/nick`、昵称展示与私聊寻址）。
-- M9：文件传输（1 MiB 落盘、4 KiB 分块、sha256 校验、房间权限）。
-- 本机验收：聊天、昵称、房间、文件上传下载（100 KiB 往返 sha256 一致）均通过，详见 [RUNBOOK](RUNBOOK.md)。
-- 演示脚本：`scripts/demo_local.sh`、`scripts/run_tests.sh`。
-- 测试：协议 35、存储 39、集成 21、拓展 18，共 113 项于 2026-11-30 重跑通过。
-- 完成 Windows 可分发路线的 GitHub 调研与可行性分析：[可行性报告 §13](../chatroom-feasibility-report.md#13-第二阶段结论windows-可分发聊天室)。
-- 2026-11-30 用户确认桌面 UI、Windows x64、用户电脑构建、单 EXE、独立数据、无签名、源码/运行包分离、空数据库和局域网目标；见 [DECISIONS](DECISIONS.md) D-018、D-019。
+- 终端实现：`protocol.py`、`storage.py`、`server.py`、`client.py`。
+- M7–M9：全站列表、可改昵称、1 MiB 文件传输与独立限流。
+- M11.1：冻结 PySide6、单 EXE 双模式、`data/` 同级、GitHub Actions 构建。
+- M11.2–M11.3：桌面 UI 源码 `gui/`（启动页、登录注册、聊天主界面、私聊、成员、历史、文件面板），路径适配源码与 PyInstaller 两种模式。
+- M11.4：网络线程到 Qt 信号桥、内嵌服务端生命周期、退出清理、消息列表上限。
+- M11.5：`packaging/build.spec`、`build_windows.ps1`、`README-Windows.txt`、`.github/workflows/build-windows.yml`（本地已写好，待推送）。
+- 测试：118 项通过（协议 35、存储 39、集成 21、拓展 18、GUI 冒烟 5）。
+- GUI 端到端 7/7：内嵌服务端启动、注册、登录、发消息、改昵称、建房、房间列表刷新。
+- 界面截图：`docs/assets/gui-start.png`、`docs/assets/gui-chat.png`（offscreen 渲染）。
+- 仓库已推送到 <https://github.com/minases/chatroom>（私有）。
 
 ## 当前实际状态
 
 | 项目 | 状态 | 证据或说明 |
 |---|---|---|
-| 应用代码 | 已完成 | `server.py`、`client.py`、`protocol.py`、`storage.py` |
-| 可运行入口 | 有（终端版） | `python3 server.py`、`python3 client.py` |
-| 协议实现 | 已完成 v2 | 聊天、昵称、在线列表、文件分块 |
-| 数据库 | schema v2 | `users.nickname`、`files` 表；WAL；自动迁移 |
-| 文件存储 | 已实现 | `data/uploads/`，可用 `--upload-dir` 覆盖 |
-| 测试 | 已测试通过 | 113 个测试，2026-11-30 重跑通过 |
-| 本机监听 | 已验证通过 | 支持 `127.0.0.1` 与 `0.0.0.0` |
+| 终端 v2 | 已完成 | `server.py`、`client.py`，113 项回归通过 |
+| 桌面 UI 源码 | 已实现 | `gui/` 8 个模块；offscreen 冒烟 5/5、端到端 7/7 |
+| 可运行入口 | 有（源码） | `python -m gui.app`（需 PySide6-Essentials） |
+| 协议 / 数据库 | 已完成 v2 | 复用终端版，无协议变更 |
+| 数据目录 | 已适配 | 源码模式为项目根 `data/`；冻结后为 EXE 同级 `data/` |
+| 测试 | 已测试通过 | 118 项，2026-11-30 |
+| 界面截图 | 已生成 | `docs/assets/`，offscreen 渲染，非 Windows 实机 |
+| GitHub 仓库 | 已推送 | `main` 最新提交包含 GUI 与打包配置 |
+| GitHub Actions | 配置已写、未推送 | token 缺 `workflow` scope，推送被 GitHub 拒绝 |
+| Windows EXE | 未构建 | 需要 Actions 运行或 Windows 本机构建 |
+| Windows 运行包 | 未生成 | 没有 ZIP 或 SHA-256 清单 |
+| Windows 实机验收 | 未执行 | 需要用户的 Windows 电脑 |
 | 局域网联机 | 未执行 | 无第二台设备 |
-| Git 仓库 | 是 | 当前有未提交的 UI/分发文档改动；`main` 最新提交为课程报告提交，前序包含 M0–M9 |
-| Windows EXE | 未构建 | 当前没有 `ChatRoom.exe`、GUI 入口或打包配置 |
-| Windows 桌面 UI | 未实现 | 仅有 [UI 约定](UI.md)，没有 GUI 代码、截图或测试 |
-| Windows 运行包 | 未生成 | 没有可解压运行的 ZIP 或 SHA-256 清单 |
-| Windows 构建环境 | 用户电脑已指定，尚未接入 | 仅支持 x64；具体 Windows 版本和 Python 环境待核实 |
-| PyInstaller | 未安装 | 当前 Python 环境中不存在 |
 
-“已测试通过”指 2026-11-30 当前终端代码对应的结果，不等于桌面 UI、Windows EXE、用户验收或局域网可用。
+“已测试通过”指 2026-11-30 本机源码与 offscreen 结果，不等于 Windows 实机、EXE 或用户验收。
 
 ## 待决事项
 
-### Windows 分发
-
-1. GUI 框架选型尚未决定。
-2. 单 EXE 启动时的服务端/客户端模式交互尚未细化。
-3. 数据目录使用 EXE 同级 `data/` 还是 `%LOCALAPPDATA%` 尚未决定。
-4. Windows 最低版本和构建用 Python/PyInstaller 版本待核实。
-5. 运行包版本命名与 ZIP 命名待定。
-
-已确认交付要求见 [DISTRIBUTION](DISTRIBUTION.md)；UI 结构和交互见 [UI](UI.md)。
-
-### 原第一版遗留
-
-1. 局域网真实联机验收（聊天与文件传输）。
-2. 文件清理与删除策略、房间文件上限的保留期限。
-3. 文件类型限制与安全扫描（当前不限制类型）。
-4. 同一账号多端登录是否支持（当前单会话）。
-5. 私有房间、房间密码、管理员与踢人。
-6. 历史消息保留期限。
+1. GitHub token 授权 `workflow` scope，或改用 Windows 本地构建脚本。
+2. Windows 最低版本与 Actions 运行器版本（当前用 `windows-latest` + Python 3.12）。
+3. 窗口关闭语义（直接退出、最小化到托盘或返回连接页）。
+4. 运行包命名、ZIP 命名、是否发布 Release。
+5. 局域网两机验收与防火墙说明。
 
 ## 阻塞
 
-- 用户 Windows 电脑尚未接入当前开发环境，无法执行 Windows x64 构建。
-- GUI 框架和单 EXE 启动交互尚未确定，直接编码存在返工风险。
-- 局域网跨机验收依赖第二台设备，属待核实。
+- 推送 `.github/workflows/build-windows.yml` 需要用户的 GitHub 授权（`workflow` scope）。
+- Windows EXE 构建与实机验收依赖 Actions 运行或用户的 Windows 电脑。
 
 ## 下一步
 
-等待用户下一步指令。获得实现授权后，先冻结 GUI 框架和单 EXE 启动流程，再按 [PLAN](PLAN.md) M11 实施；当前不开始 UI 代码或打包。
+1. 用户执行 `gh auth refresh -s workflow`（或提供带 workflow 权限的 PAT）。
+2. 推送 workflow 并触发构建，核验 artifact 与 SHA256。
+3. 在 Windows x64 上做空环境、业务流程与局域网验收，结果回写 [RUNBOOK](RUNBOOK.md)。
 
 ## 证据入口
 

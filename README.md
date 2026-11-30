@@ -1,18 +1,29 @@
 # Python 多房间聊天室
 
-一个用于网络编程演示的多房间聊天室，使用 Python 实现 TCP 长连接、账号登录、房间群聊、私聊、SQLite 持久化与正常退出。当前可运行版本是终端客户端，后续计划增加类似 QQ 的 Windows 桌面 UI 和单 EXE 便携运行包。
+一个用于网络编程演示的多房间聊天室，使用 Python 实现 TCP 长连接、账号登录、房间群聊、私聊、SQLite 持久化与正常退出。提供终端客户端和 PySide6 桌面 UI 两种入口，目标交付 Windows x64 单 EXE 便携运行包。
 
 产品范围以 [DECISIONS](docs/context/DECISIONS.md) 为准，开发计划以 [PLAN](docs/context/PLAN.md) 为准。
 
 ## 当前状态
 
-初步开发与拓展开发均已完成：113 个自动化测试于 2026-11-30 重跑通过，本机验收覆盖聊天、昵称、房间、文件传输。局域网跨机联机**尚未验证**。详细状态见 [NOW](docs/context/NOW.md)。
+终端版与桌面 UI 源码均已完成：118 个自动化测试于 2026-11-30 通过，桌面 UI 通过 offscreen 冒烟与端到端验证（内嵌服务端、注册登录、消息、昵称、房间）。Windows EXE、运行包和局域网实机联机**尚未验证**。详细状态见 [NOW](docs/context/NOW.md)。
 
-Windows 桌面 UI、单 EXE 与便携 ZIP 尚未实现，当前没有已构建的 EXE。界面约定见 [UI](docs/context/UI.md)，交付要求见 [DISTRIBUTION](docs/context/DISTRIBUTION.md)。
+运行包结构见 [DISTRIBUTION](docs/context/DISTRIBUTION.md)，界面约定见 [UI](docs/context/UI.md)。
 
-## 快速开始
+## 桌面版（源码运行）
 
-要求 Python 3.10+，无第三方依赖。
+需要 Python 3.10+ 与 PySide6：
+
+```bash
+pip install PySide6-Essentials
+python -m gui.app
+```
+
+启动后选择“启动本机服务端”或“连接已有服务端”。数据保存在项目根 `data/`。界面截图见 [docs/assets/gui-chat.png](docs/assets/gui-chat.png)。
+
+## 快速开始（终端版）
+
+要求 Python 3.10+，终端版无第三方依赖。
 
 ```bash
 # 终端 1：启动服务端

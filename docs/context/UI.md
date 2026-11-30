@@ -2,11 +2,17 @@
 
 > 核验日期：2026-11-30
 >
-> 状态：产品方向已确认；界面、交互和代码均尚未实现。
+> 状态：界面与交互已实现（PySide6，源码可运行）；Windows 实机与 EXE 验收未执行。
 >
 > 本文件是桌面 UI 产品约定和交互结构的权威来源；总体功能范围以 [DECISIONS](DECISIONS.md) D-019 为准，当前进展以 [NOW](NOW.md) 为准。
 
 ## 已确认方向
+
+界面截图（offscreen 渲染，非 Windows 实机）：
+
+- 启动页：[gui-start.png](../assets/gui-start.png)
+- 聊天主界面：[gui-chat.png](../assets/gui-chat.png)
+
 
 - Windows 桌面应用，仅支持 x64。
 - 采用类似 QQ 等即时通讯软件的聊天布局与交互习惯。

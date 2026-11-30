@@ -1,6 +1,6 @@
 # 项目索引
 
-项目定位：一个以 Python 实现的多聊天室 TCP 聊天室。现有终端版本已完成，后续计划增加类似 QQ 的 Windows 桌面 UI，并交付单 EXE、独立数据的 x64 便携运行包。
+项目定位：一个以 Python 实现的多聊天室 TCP 聊天室。终端版与 PySide6 桌面 UI 源码均已完成，正在通过 GitHub Actions 构建 Windows x64 单 EXE 便携运行包。
 
 索引是条件路由，不是必读清单。先按任务选择入口，再定位具体章节。
 
@@ -14,7 +14,8 @@
 | 实现或修改协议帧 | [protocol](docs/protocol.md) | 已确认帧字段、错误码与分帧规则 |
 | 修改表结构或查询 | [data-model](docs/data-model.md) → [schema.sql](schema.sql) | 已确认表、约束与迁移关系 |
 | 修改入口、代码或配置 | [MAP](docs/context/MAP.md) → 目标文件 | 已确认实际文件和依赖关系 |
-| 实现桌面 UI 或调整交互 | [UI 约定](docs/context/UI.md) | 已确认界面职责、业务映射和验收边界 |
+| 实现桌面 UI 或调整交互 | [UI 约定](docs/context/UI.md) → [gui/](gui/) | 已确认界面职责、业务映射和验收边界 |
+| 修改 GUI 代码或线程桥接 | [gui/app.py](gui/app.py)、[gui/main_window.py](gui/main_window.py)、[gui/backend.py](gui/backend.py) | 已定位到具体页面或桥接层 |
 | 制作单 EXE、源码包或运行包 | [分发约定](docs/context/DISTRIBUTION.md) → [RUNBOOK](docs/context/RUNBOOK.md) | 已确认产物结构、构建前置和验证缺口 |
 | 运行、测试、联机演示 | [RUNBOOK](docs/context/RUNBOOK.md) | 已确认前置条件和验证方式 |
 | 跑测试或本机演示 | [scripts/run_tests.sh](scripts/run_tests.sh)、[scripts/demo_local.sh](scripts/demo_local.sh) | 已确认命令与预期输出 |
@@ -43,6 +44,9 @@
 | 数据模型与表结构说明 | [docs/data-model.md](docs/data-model.md) |
 | 建表 DDL | [schema.sql](schema.sql) |
 | 测试入口 | [tests/](tests/)、[scripts/run_tests.sh](scripts/run_tests.sh) |
+| 桌面 UI 源码 | [gui/](gui/)、[gui/app.py](gui/app.py) |
+| Windows 构建配置 | [packaging/build.spec](packaging/build.spec)、[packaging/build_windows.ps1](packaging/build_windows.ps1)、[.github/workflows/build-windows.yml](.github/workflows/build-windows.yml) |
+| 界面截图 | [docs/assets/](docs/assets/) |
 | 本机演示脚本 | [scripts/demo_local.sh](scripts/demo_local.sh) |
 | 技术调研与路线比较 | [docs/chatroom-feasibility-report.md](docs/chatroom-feasibility-report.md) |
 | Windows 分发研究背景 | [docs/chatroom-feasibility-report.md](docs/chatroom-feasibility-report.md) §13 |
